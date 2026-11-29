@@ -952,6 +952,10 @@ export const touchRequiredMessage = (partNames: string[]): string =>
 // 앞판은 터치센싱이 항상 Base -X 로 찾는 면(touchSensing findDx(-1))이므로, 앞판에서 멀어지는 쪽은 Base +X.
 // offsetZ 값(필드 이름은 그대로)을 45도 방향 거리로 쓴다: X +d·cos45, Z +d·sin45. 토치 자세는 1패스 그대로.
 // [v1.1.322] d 음수 허용(-10~10): 같은 45도 선을 따라 아래(루트·앞판) 쪽. 1패스가 루트 접촉 위치라 1패스 비드 쪽으로 들어간다.
+// [v1.1.334] 55도 고정 대신 포인트마다 토치 방향을 계산한다(사용자 요청 2026-11-30, 포인트별 각도가 조금씩 다름).
+//   용접 시작 때 로봇에서 읽은 툴 좌표(플랜지 -> 팁)를 그 포인트 자세(rx,ry,rz)로 돌려 토치 방향을 구하고
+//   단면(XZ)으로 투영한다(torchBackDirXZ). 뒤로·위치 계산은 1.1.333 과 같고 각도만 포인트별. Y 는 그대로.
+//   툴 좌표가 없으면(다른 호출) 고정 각도 HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG 를 쓴다.
 // [v1.1.333] '위치'(offsetZ)를 토치 선(55도)에 직각 방향으로 바꾼다(사용자 요청 2026-11-27).
 //   45도 대각선은 토치 선(55도)과 10도 차이라 위치를 바꿔도 거의 토치 선을 따라 움직여 닿는 자리가 안 바뀜
 //   (-2 에 약 0.3mm). 사용자는 '뒤로'로 와이어 길이는 맞췄고 살짝 아래를 쏘고 싶음.
@@ -978,6 +982,32 @@ export const touchRequiredMessage = (partNames: string[]): string =>
 // 0 이면 1.1.324 와 같다.
 export const HORIZONTAL_SECOND_PASS_Z_MM = 0;
 export const HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG = 55;
+// [v1.1.334] 포인트 자세로 계산한 토치 '뒤로' 방향(팁 -> 플랜지)의 단면(XZ) 단위벡터와 바닥에서의 각도.
+// 툴 좌표는 방향 없이(Rx/Ry/Rz 0) 팁 위치만 있어서 토치 몸통이 플랜지 -> 팁으로 곧다고 본다.
+// Fairino RPY: R = Rz·Ry·Rx. 11-26 P4 자세 + 툴 3번(8.634, 204.057, 298.694) -> 55.1도.
+export type ToolOffsetXYZ = { x: number; y: number; z: number };
+export const torchBackDirXZ = (
+  tcp: { rx: number; ry: number; rz: number },
+  toolOffset?: ToolOffsetXYZ | null,
+): { bx: number; bz: number; deg: number; fromTool: boolean } => {
+  const fixed = () => {
+    const a = (HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG * Math.PI) / 180;
+    return { bx: Math.cos(a), bz: Math.sin(a), deg: HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG, fromTool: false };
+  };
+  if (!toolOffset) return fixed();
+  const r = Math.PI / 180;
+  const cx = Math.cos(tcp.rx * r), sx = Math.sin(tcp.rx * r);
+  const cy = Math.cos(tcp.ry * r), sy = Math.sin(tcp.ry * r);
+  const cz = Math.cos(tcp.rz * r), sz = Math.sin(tcp.rz * r);
+  const t = toolOffset;
+  const vx = cz * cy * t.x + (cz * sy * sx - sz * cx) * t.y + (cz * sy * cx + sz * sx) * t.z;
+  const vz = -sy * t.x + cy * sx * t.y + cy * cx * t.z;
+  const bx = -vx;
+  const bz = -vz;
+  const len = Math.hypot(bx, bz);
+  if (!(len > 1e-6)) return fixed();
+  return { bx: bx / len, bz: bz / len, deg: (Math.atan2(bz, bx) * 180) / Math.PI, fromTool: true };
+};
 export interface SecondPassSideSettings {
   offsetZ: number;
   liftZ: number;
@@ -1032,6 +1062,7 @@ export const addHorizontalSecondPass = (
   executableParts: ExecutablePart[],
   enabled?: boolean,
   settings?: SecondPassSettings,
+  toolOffset?: ToolOffsetXYZ | null,
 ): ExecutablePart[] => {
   if (!enabled) return executableParts;
   const all = settings ?? DEFAULT_SECOND_PASS_SETTINGS;
@@ -1053,13 +1084,14 @@ export const addHorizontalSecondPass = (
         name: `${pt.name}(2패스)`,
         joints: null,
         tcp: pt.tcp
-          ? {
-              ...pt.tcp,
-              x: pt.tcp.x - offsetZ * Math.sin((HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG * Math.PI) / 180)
-                + liftZ * Math.cos((HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG * Math.PI) / 180),
-              z: pt.tcp.z + offsetZ * Math.cos((HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG * Math.PI) / 180)
-                + liftZ * Math.sin((HORIZONTAL_TORCH_ANGLE_FROM_BOTTOM_DEG * Math.PI) / 180),
-            }
+          ? (() => {
+              const d = torchBackDirXZ(pt.tcp, toolOffset);
+              return {
+                ...pt.tcp,
+                x: pt.tcp.x - offsetZ * d.bz + liftZ * d.bx,
+                z: pt.tcp.z + offsetZ * d.bx + liftZ * d.bz,
+              };
+            })()
           : pt.tcp,
         weldCurrent: pt.weldCurrent !== null && s.current !== null ? s.current : pt.weldCurrent,
         weldVoltage: pt.weldVoltage !== null && s.voltage !== null ? s.voltage : pt.weldVoltage,

@@ -1,4 +1,5 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addHorizontalSecondPass, DEFAULT_SECOND_PASS_SETTINGS } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addHorizontalSecondPass, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, ToolOffsetXYZ } from '../..';
+import { getToolCoordWithID } from '../../../../lib';
 import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
 import React from 'react';
@@ -656,17 +657,71 @@ export async function executeWelding(
   const partWeldEnabled = options?.partWeldEnabled;
   const twoPassHorizontal = options?.twoPassHorizontal ?? false;
   const twoPassSettings = options?.twoPassSettings ?? DEFAULT_SECOND_PASS_SETTINGS;
+  // [v1.1.334] 2패스 위치·뒤로 방향을 포인트마다 계산하려고 툴 좌표를 아크 켜기 전에 읽는다.
+  // 3번 시도해도 실패하면 1패스도 시작하지 않는다(1패스만 끝나고 2패스를 못 하는 상황을 막음).
+  let secondPassToolOffset: ToolOffsetXYZ | null = null;
+  if (twoPassHorizontal) {
+    const toolId = teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.toolNum ?? 3;
+    for (let attempt = 1; attempt <= 3 && !secondPassToolOffset; attempt++) {
+      try {
+        const tc = await getToolCoordWithID(toolId);
+        const c = tc?.coord;
+        if (Array.isArray(c) && c.length >= 3 && c.slice(0, 3).every(v => Number.isFinite(v)) && Math.hypot(c[0], c[1], c[2]) > 1) {
+          secondPassToolOffset = { x: c[0], y: c[1], z: c[2] };
+          log_weldingExecution.info('welding.twoPassTool', `2패스 방향 계산용 툴 ${toolId} 좌표 읽음`, { coord: c, attempt });
+        } else {
+          log_weldingExecution.warn('welding.twoPassTool', `툴 ${toolId} 좌표 값 이상`, { coord: c, attempt });
+        }
+      } catch (error) {
+        log_weldingExecution.warn('welding.twoPassTool', `툴 ${toolId} 좌표 읽기 실패`, { attempt, error: String(error) });
+      }
+      if (!secondPassToolOffset && attempt < 3) await new Promise(resolve => setTimeout(resolve, 300));
+    }
+    if (!secondPassToolOffset) {
+      showAlert(
+        `툴 ${toolId} 좌표를 로봇에서 읽지 못해 시작하지 않습니다.\n로봇 연결을 확인한 뒤 다시 시작하세요.`,
+        { type: 'error', title: '용접 시작 안 함' },
+      );
+      return null;
+    }
+  }
   // [v1.1.285] 수평 2패스. addHorizontalSecondPass 주석 참고.
   const executableParts = addHorizontalSecondPass(
     getExecutableParts(teachingPoints, partWeldEnabled),
     twoPassHorizontal,
     twoPassSettings,
+    secondPassToolOffset,
   );
+  if (twoPassHorizontal) {
+    // [v1.1.334] 포인트별 토치 각도 기록 + 이상하면(바닥에서 20~85도 밖) 시작 안 함
+    const angles: { point: string; deg: number }[] = [];
+    for (const part of executableParts) {
+      if (!part.shouldExecute || !part.name.endsWith(' 2패스')) continue;
+      for (const pt of part.savedPoints) {
+        if (!pt.tcp) continue;
+        angles.push({ point: pt.id, deg: Number(torchBackDirXZ(pt.tcp, secondPassToolOffset).deg.toFixed(1)) });
+      }
+    }
+    log_weldingExecution.info(
+      'welding.twoPassAngle',
+      `2패스 포인트별 토치 각도(바닥에서): ${angles.map(a => `${a.point} ${a.deg}도`).join(', ')}`,
+      { angles, toolOffset: secondPassToolOffset },
+    );
+    const bad = angles.filter(a => !(a.deg >= 20 && a.deg <= 85));
+    if (bad.length > 0) {
+      showAlert(
+        `2패스 토치 각도 계산값이 이상해 시작하지 않습니다: ${bad.map(a => `${a.point} ${a.deg}도`).join(', ')}\n`
+        + '툴 좌표(툴 번호·값)를 확인하세요.',
+        { type: 'error', title: '용접 시작 안 함' },
+      );
+      return null;
+    }
+  }
   if (twoPassHorizontal) {
     // [v1.1.320] 왼쪽/오른쪽 수평 2패스 조건을 따로 받는다.
     const same = '1패스와 같음';
     const describe = (tp: typeof twoPassSettings.left) =>
-      `위치(토치 직각) ${tp.offsetZ}mm, 뒤로(토치 55도) ${tp.liftZ ?? 0}mm, 전류 ${tp.current ?? same}, 전압 ${tp.voltage ?? same}, `
+      `위치(토치 직각) ${tp.offsetZ}mm, 뒤로(토치 방향) ${tp.liftZ ?? 0}mm, 전류 ${tp.current ?? same}, 전압 ${tp.voltage ?? same}, `
       + `속도 ${tp.speed ?? same}, 위빙 ${tp.weavingType ?? same}, 폭 ${tp.weaveRange ?? same}, `
       + `주파수 ${tp.weaveFreq ?? same}, 체류 ${tp.weaveLeftStay ?? same}/${tp.weaveRightStay ?? same}`;
     log_weldingExecution.info(

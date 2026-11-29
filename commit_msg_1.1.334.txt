@@ -1,0 +1,12 @@
+v1.1.334: 2패스 위치·뒤로 방향을 포인트마다 로봇 자세로 계산
+
+- 55도 고정 대신 포인트별 토치 방향(사용자 요청, 포인트마다 각도가 조금씩 다름)
+- 용접 시작 때(아크 전) 로봇에서 툴 좌표 읽기(getToolCoordWithID, P4 툴 번호, 3번 시도). 실패하면 1패스도 시작 안 함
+- torchBackDirXZ: 툴(플랜지->팁)을 포인트 자세 R=Rz·Ry·Rx 로 돌려 단면(XZ) 방향. P4 검산 55.1도
+- addHorizontalSecondPass(..., toolOffset): 위치 X -d·bz, Z +d·bx / 뒤로 X +b·bx, Z +b·bz. Y 그대로
+- 포인트별 각도 로그(welding.twoPassAngle), 바닥에서 20~85도 밖이면 시작 안 함
+- 툴 좌표 없을 때(다른 호출)는 고정 55도
+- 버전 1.1.334
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
