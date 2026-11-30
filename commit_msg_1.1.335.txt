@@ -1,0 +1,9 @@
+v1.1.335: 수평 2패스 기본값을 실험값으로
+
+- 왼쪽·오른쪽 같은 값: 위치 -2, 뒤로 10, 320A, 32V, 33cpm, 평면 삼각파, 폭 4mm, 1.5Hz, 좌 체류 300ms, 우 체류 0ms(1패스는 위빙 없음)
+- 체류는 왼쪽 기준 입력이라 오른쪽 수평은 applySecondPassWeave 에서 좌우가 바뀌어 들어감
+- 노트북(용접부 선택)·펜던트 모두 DEFAULT_SECOND_PASS_SETTINGS 사용
+- 버전 1.1.335
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
