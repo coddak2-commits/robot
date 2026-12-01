@@ -121,8 +121,12 @@ type WireProfile = Record<WireDirection, { deadTimeMs: number; speedMmPerSec: nu
 //   두 점 -> 속도 20 / (3.410 - 0.989) = 8.26mm/s, 지연 0.989 - 5/8.26 = 384ms.
 //   예상: 25mm -> 3411ms -> 11-25 조건 22.5 / 11-26 조건 27.0, 5mm -> 989ms -> 4.6 / 5.5
 //   당기기는 11-26 실측이 없어 317 값 그대로.
+//
+// v1.1.336 밀기를 242 값으로 되돌림 (2026-12-01, 사용자 결정). 324 값(384ms, 8.26mm/s)으로도
+//   요청 25mm -> 30mm. 사용자: 안 맞으면 242 값(11-25 명령 시간 25mm 3072ms, 5mm 708ms)으로 되돌리기로 함.
+//   당기기는 317 값 그대로.
 export const WIRE_FEED_PROFILE_COLD: WireProfile = {
-  forward: { deadTimeMs: 384, speedMmPerSec: 8.26 },
+  forward: { deadTimeMs: 117, speedMmPerSec: 8.46 },
   reverse: { deadTimeMs: 397, speedMmPerSec: 20.48 },
 };
 export const WIRE_FEED_PROFILE_HOT: WireProfile = WIRE_FEED_PROFILE_COLD;
