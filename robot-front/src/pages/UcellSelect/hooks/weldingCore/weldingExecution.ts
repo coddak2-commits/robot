@@ -1519,10 +1519,35 @@ export async function executeWelding(
           );
         }
         const skipRetractApproach = isSameSpotTransition || isCornerReverse;
+        // [v1.1.340] 수직 끝(P1/P7) -> 같은 쪽 수평 2패스 시작(P4/P10): 홈을 거친다(사용자 요청 2026-12-02).
+        // 직접 가면 수직 자세에서 수평 자세로 돌며 코너로 내려가는 새 경로라 쓰지 않는다.
+        // 홈까지는 용접 끝에서 쓰는 경로(뒤로 빠지기 -> P1: moveHomeFromVerticalEnd / P7: P8 높이 경유),
+        // 홈에서는 용접 시작 진입과 같은 경로(P4: 토치 축 -Z, P10: 구석 기준 직선)로 간다.
+        const viaHomeToSecondPass =
+          !!prevPoint?.tcp && isVerticalEndPointId(prevPoint.id)
+          && partBoundaryInfo.partStartIndices.includes(i)
+          && !!executableParts[partBoundaryInfo.pointPartIndices[i]]?.name.endsWith(' 2패스');
         // v1.1.174: 횡단 전환 정면 이격 approachOffset -> 100mm 고정. approachOffset(현장 25mm)은 홈에서 MoveJ로 들어가기엔 가까워 쓰지 않는다.
         const CROSS_CLEARANCE_X = 100;
         const CROSS_LIFT_Z = 100;
-        if (prevPoint?.tcp && !stopRef.current && !skipRetractApproach && isSameSide) {
+        if (viaHomeToSecondPass && prevPoint?.tcp && !stopRef.current) {
+          log_weldingExecution.info(
+            'welding.partTransition.secondPassViaHome',
+            `파트 전환 ①(2패스): ${prevPoint.name} 뒤로 빠진 뒤 홈 경유 -> ${point.name}`,
+          );
+          await exitFromVerticalEnd(prevPoint, transitionSpeed);
+          if (homePoint?.joints && !stopRef.current) {
+            let homeResult: { success: boolean; stopped: boolean };
+            if (prevIdLower === 'p7') {
+              const p8 = teachingPoints.find(pt => pt.id.toLowerCase() === 'p8' && pt.isSaved && pt.tcp);
+              homeResult = await moveHomeFromP7ViaP8(prevPoint.tcp, p8, homePoint, stopRef, VERTICAL_END_HOME_LIN);
+            } else {
+              homeResult = await moveHomeFromVerticalEnd(homePoint, stopRef, VERTICAL_END_HOME_LIN);
+            }
+            if (homeResult.stopped) stopRef.current = true;
+            else if (!homeResult.success) throw new Error('파트 전환(2패스) 홈 경유 실패');
+          }
+        } else if (prevPoint?.tcp && !stopRef.current && !skipRetractApproach && isSameSide) {
           log_weldingExecution.info(
             'welding.partTransition.retract',
             `파트 전환 ①: base +X +${approachOffset}mm 후퇴`,
@@ -1599,7 +1624,67 @@ export async function executeWelding(
         if (hasWelding && !(simMode && !isWeldingTest) && !stopRef.current)
           await retractWireBeforeTransition(point);
         if (!stopRef.current && !skipRetractApproach) {
-          if (isSameSide && point.tcp) {
+          if (viaHomeToSecondPass && point.tcp) {
+            // [v1.1.340] 홈 -> 2패스 시작: 용접 시작 진입과 같은 방식
+            const touchedApproach = getTouchedStartApproachOffset(point, approachOffset);
+            const approachDir = touchedApproach ?? getStartApproachOffsetPos(point.id, approachOffset);
+            if (touchedApproach && pointIdLower === 'p4') {
+              const touchedPose = {
+                ...point.tcp,
+                x: point.tcp.x + approachDir[0],
+                y: point.tcp.y + approachDir[1],
+                z: point.tcp.z + approachDir[2],
+              };
+              let axisOk = false;
+              for (const mm of P4_AXIS_BACK_STEPS_MM) {
+                log_weldingExecution.info(
+                  'welding.partTransition.secondPassApproach',
+                  `파트 전환 ②(2패스): ${point.name} 토치 축 -Z ${mm}mm 자리로 직선 이동 (시작 진입과 같음)`,
+                );
+                const axisResult = await moveToCartesianPosition(
+                  touchedPose,
+                  transitionSpeed,
+                  100,
+                  100,
+                  -1,
+                  2,
+                  [0, 0, -mm, 0, 0, 0],
+                  undefined,
+                  point.toolNum ?? 3,
+                  point.userNum ?? 0,
+                  0,
+                );
+                if (axisResult?.status_code === 200) {
+                  axisOk = true;
+                  break;
+                }
+                log_weldingExecution.warn(
+                  'welding.partTransition.secondPassApproach.failed',
+                  `토치 축 -Z ${mm}mm 자리 직선 이동 거부 (status=${axisResult?.status_code})`,
+                );
+              }
+              if (!axisOk) throw new Error('파트 전환(2패스) P4 토치 축 접근 실패');
+            } else {
+              log_weldingExecution.info(
+                'welding.partTransition.secondPassApproach',
+                `파트 전환 ②(2패스): ${point.name} 접근 자리로 직선 이동 [${approachDir.slice(0, 3).map(v => v.toFixed(1)).join(', ')}] (시작 진입과 같음)`,
+              );
+              const approachResult = await moveToCartesianPosition(
+                point.tcp,
+                transitionSpeed,
+                100,
+                100,
+                -1,
+                1,
+                approachDir,
+                undefined,
+                point.toolNum ?? 3,
+                point.userNum ?? 0,
+                0,
+              );
+              if (approachResult?.status_code !== 200) throw new Error('파트 전환(2패스) 시작점 접근 실패');
+            }
+          } else if (isSameSide && point.tcp) {
             log_weldingExecution.info(
               'welding.partTransition.approachSameSide',
               `파트 전환 ②: ${point.name} 같은 쪽 → +X +${approachOffset}mm 정면 이격 (③ 직선 진입)`,
