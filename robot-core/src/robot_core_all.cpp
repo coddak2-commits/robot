@@ -7242,7 +7242,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.336"
+#define APP_VERSION_STRING "1.1.337"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>

@@ -1028,16 +1028,18 @@ export interface SecondPassSettings {
 // [v1.1.335] 2패스 기본값 = 사용자가 왼쪽 수평으로 실험해 정한 값(2026-11-30, 11-27 화면 사진).
 // 오른쪽도 같은 값. 체류는 왼쪽 기준 입력이라 오른쪽은 applySecondPassWeave 에서 좌우가 바뀌어 들어간다.
 // 우 체류는 0(1패스는 위빙이 없어 '1패스와 같음'으로 두면 안 됨, 사용자).
+// [v1.1.337] 사용자 요청으로 왼쪽·오른쪽 모두 새 값(2026-12-02 화면 사진): 위치 -1.8, 뒤로 8,
+// 320A/33V/36cpm, 위빙 폭 3.5mm·2Hz, 체류 좌 0·우 0.
 export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
-  offsetZ: -2,
-  liftZ: 10,
+  offsetZ: -1.8,
+  liftZ: 8,
   current: 320,
-  voltage: 32,
-  speed: 33,
+  voltage: 33,
+  speed: 36,
   weavingType: 'plane_triangle',
-  weaveRange: 4,
-  weaveFreq: 1.5,
-  weaveLeftStay: 300,
+  weaveRange: 3.5,
+  weaveFreq: 2,
+  weaveLeftStay: 0,
   weaveRightStay: 0,
 };
 export const DEFAULT_SECOND_PASS_SETTINGS: SecondPassSettings = {
