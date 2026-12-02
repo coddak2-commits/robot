@@ -125,8 +125,12 @@ type WireProfile = Record<WireDirection, { deadTimeMs: number; speedMmPerSec: nu
 // v1.1.336 밀기를 242 값으로 되돌림 (2026-12-01, 사용자 결정). 324 값(384ms, 8.26mm/s)으로도
 //   요청 25mm -> 30mm. 사용자: 안 맞으면 242 값(11-25 명령 시간 25mm 3072ms, 5mm 708ms)으로 되돌리기로 함.
 //   당기기는 317 값 그대로.
+// v1.1.338 용접기 F11(수동 송급 속도) ADP -> 1.0m/min 고정 후 재측정 (2026-12-02, F12 1.0 그대로).
+//   1.1.336 명령 시간 1/5/25mm = 235/708/3072ms -> 실측 2,2,2,3 / 8,9,9,9 / 43,42,44,44mm.
+//   주로 쓰는 25mm 기준으로 5·25mm 두 점 직선: 지연 108ms, 14.59mm/s -> 1/5/25mm = 177/451/1821ms.
+//   F11 을 ADP 로 되돌리면 이 값은 맞지 않음. 당기기는 재측정 없어 그대로.
 export const WIRE_FEED_PROFILE_COLD: WireProfile = {
-  forward: { deadTimeMs: 117, speedMmPerSec: 8.46 },
+  forward: { deadTimeMs: 108, speedMmPerSec: 14.59 },
   reverse: { deadTimeMs: 397, speedMmPerSec: 20.48 },
 };
 export const WIRE_FEED_PROFILE_HOT: WireProfile = WIRE_FEED_PROFILE_COLD;
