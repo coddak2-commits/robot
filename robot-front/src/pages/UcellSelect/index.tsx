@@ -1024,6 +1024,8 @@ export interface SecondPassSideSettings {
 export interface SecondPassSettings {
   left: SecondPassSideSettings;
   right: SecondPassSideSettings;
+  // [v1.1.339] 2패스만: 수평 1패스와 수직을 건너뛰고 체크된 수평 한쪽의 2패스만 용접 (사용자 요청 2026-12-02)
+  secondPassOnly?: boolean;
 }
 // [v1.1.335] 2패스 기본값 = 사용자가 왼쪽 수평으로 실험해 정한 값(2026-11-30, 11-27 화면 사진).
 // 오른쪽도 같은 값. 체류는 왼쪽 기준 입력이라 오른쪽은 applySecondPassWeave 에서 좌우가 바뀌어 들어간다.
@@ -1073,8 +1075,11 @@ export const addHorizontalSecondPass = (
   const all = settings ?? DEFAULT_SECOND_PASS_SETTINGS;
   const groups = getPartEnableGroups();
   const result: ExecutablePart[] = [];
+  // [v1.1.339] 2패스만: 1패스·수직 파트는 실행 안 함(shouldExecute false 로 남겨 순서만 유지).
+  // 2패스는 1패스 포인트(터치 보정 포함)를 복사해 만들므로 원래 파트의 shouldExecute 로 판단한다.
+  const secondPassOnly = !!all.secondPassOnly;
   for (const part of executableParts) {
-    result.push(part);
+    result.push(secondPassOnly ? { ...part, shouldExecute: false } : part);
     if (!part.shouldExecute) continue;
     const groupIndex = groups.findIndex(g => part.pointIds.every(p => g.includes(p)));
     if (groupIndex !== 0 && groupIndex !== 2) continue;

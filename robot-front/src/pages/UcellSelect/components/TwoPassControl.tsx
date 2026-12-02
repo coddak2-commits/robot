@@ -131,7 +131,11 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
         background: enabled ? '#14532d' : '#1e293b', borderRadius: 8, opacity: disabled ? 0.6 : 1,
       }}>
         <input type="checkbox" checked={enabled} disabled={disabled}
-          onChange={e => { onEnabledChange(e.target.checked); if (e.target.checked) openPopup(); }}
+          onChange={e => {
+            onEnabledChange(e.target.checked);
+            if (e.target.checked) openPopup();
+            else if (settings.secondPassOnly) onSettingsChange({ ...settings, secondPassOnly: false });
+          }}
           style={{ width: 22, height: 22, cursor: disabled ? 'not-allowed' : 'pointer' }} />
         수평 2패스
       </label>
@@ -143,6 +147,19 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
             whiteSpace: 'pre-line',
           }}
         >{summarizeSecondPass(settings)}</button>
+      )}
+      {/* [v1.1.339] 2패스만: 수평 1패스·수직 건너뜀. 수평은 한쪽만 체크해야 시작됨(시작 시 확인창) */}
+      {enabled && (
+        <label style={{
+          display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: settings.secondPassOnly ? '#fed7aa' : '#cbd5e1',
+          cursor: disabled ? 'not-allowed' : 'pointer', padding: '8px 8px',
+          background: settings.secondPassOnly ? '#7c2d12' : '#1e293b', borderRadius: 8, opacity: disabled ? 0.6 : 1,
+        }}>
+          <input type="checkbox" checked={!!settings.secondPassOnly} disabled={disabled}
+            onChange={e => onSettingsChange({ ...settings, secondPassOnly: e.target.checked })}
+            style={{ width: 20, height: 20, cursor: disabled ? 'not-allowed' : 'pointer' }} />
+          2패스만 (1패스·수직 안 함)
+        </label>
       )}
 
       {/* [v1.1.287] 펜던트 실행 도크는 transform·overflow 가 걸려 있어 그 안의 fixed 팝업이
