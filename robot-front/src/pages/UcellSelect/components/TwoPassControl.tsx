@@ -148,7 +148,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           }}
         >{summarizeSecondPass(settings)}</button>
       )}
-      {/* [v1.1.339] 2패스만: 수평 1패스·수직 건너뜀. 수평은 한쪽만 체크해야 시작됨(시작 시 확인창) */}
+      {/* [v1.1.339] 2패스만: 수평 1패스·수직 건너뜀. 체크된 수평 2패스 모두 진행(1.1.341~), 시작 시 확인창 */}
       {enabled && (
         <label style={{
           display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: settings.secondPassOnly ? '#fed7aa' : '#cbd5e1',

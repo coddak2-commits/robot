@@ -717,22 +717,17 @@ export async function executeWelding(
       return null;
     }
   }
-  // [v1.1.339] 2패스만(사용자 요청 2026-12-02): 수평 한쪽만 허용. 양쪽을 한 번에 하면
-  // 왼쪽 2패스 끝(가운데) -> 오른쪽 2패스 시작(P10) 전환(후퇴 -> 홈 -> P10)을 타는데 실제로 돌려 본 적 없는 경로라 막는다.
+  // [v1.1.339] 2패스만(사용자 요청 2026-12-02).
+  // [v1.1.341] 한쪽 제한 없앰(사용자 요청 2026-12-03): 체크된 수평 파트 2패스를 모두 진행.
+  // 양쪽이면 왼쪽 2패스 끝(가운데) -> 오른쪽 2패스 시작(P10)은 기존 횡단 전환(+X 후퇴 -> 홈 -> P10).
+  // 1.1.340 일반 순서의 '왼 2패스 끝 -> 오른 수평 1패스 시작'과 같은 경로.
   if (twoPassHorizontal && twoPassSettings.secondPassOnly) {
     const onlyParts = executableParts.filter(p => p.shouldExecute && p.name.endsWith(' 2패스'));
     if (onlyParts.length === 0) {
-      showAlert('2패스만: 실행할 수평 파트가 없습니다. 왼쪽 또는 오른쪽 수평 하나를 체크하세요.', { type: 'warning', title: '용접 시작 안 함' });
+      showAlert('2패스만: 실행할 수평 파트가 없습니다. 왼쪽 또는 오른쪽 수평을 체크하세요.', { type: 'warning', title: '용접 시작 안 함' });
       return null;
     }
-    if (onlyParts.length > 1) {
-      showAlert(
-        '2패스만은 수평 한쪽씩만 진행합니다.\n왼쪽 또는 오른쪽 수평 하나만 체크하고 다시 시작하세요.',
-        { type: 'warning', title: '용접 시작 안 함' },
-      );
-      return null;
-    }
-    const partName = onlyParts[0].name.replace(/ 2패스$/, '');
+    const partName = onlyParts.map(p => p.name.replace(/ 2패스$/, '')).join(', ');
     if (!window.confirm(`2패스만 진행합니다: ${partName}\n1패스와 수직은 용접하지 않습니다. 계속할까요?`)) {
       log_weldingExecution.info('welding.twoPassOnly', `2패스만 확인창 취소 (${partName})`);
       return null;
