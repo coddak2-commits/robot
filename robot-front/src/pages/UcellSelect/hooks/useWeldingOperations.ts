@@ -3,6 +3,7 @@ import { RealtimeRobotStatus, stopRobotSDK, emergencyStop, endArc, endWeave, arc
 import { createLogger } from '../../../lib';
 import { useCallback, useRef, useState } from 'react';
 import { useAlert } from '../../../contexts';
+import { clearSavedTouchOffsets, saveTouchOffsets, isTouchOffsetsCompleted, markTouchOffsetsCompleted } from '../../../lib/touchOffsetStore';
 import { TouchSensingOptions, TouchSensingResult, WeldingStartOptions, WeldingResult, ClosestCenterlineResult, UseWeldingOperationsReturn, findClosestCenterlinePoint as findClosestCenterlinePointFn, executeTouchSensing, TouchSensingContext, executeArcTest, ArcTestContext, executeWelding, WeldingExecutionContext } from './weldingCore';
 
 const log_useWeldingOperations = createLogger('useWeldingOperations');
@@ -30,8 +31,15 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
       setCurrentPointIndex,
       showAlert,
     };
+    // [v1.1.343] 실제 터치센싱이면 저장된 이전 보정값을 지우고, 끝나면 이번 결과를 저장한다.
+    const saveOffsets = !options?.isDryRun;
+    if (saveOffsets) await clearSavedTouchOffsets();
     try {
-      return await executeTouchSensing(teachingPoints, robotState, options, context);
+      const results = await executeTouchSensing(teachingPoints, robotState, options, context);
+      if (saveOffsets && results.length > 0) {
+        await saveTouchOffsets(options?.jobId, options?.jobName, results);
+      }
+      return results;
     } finally {
       setIsTouchSensing(false);
       setCurrentPointIndex(-1);
@@ -106,6 +114,21 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
     options?: WeldingStartOptions
   ): Promise<WeldingResult | null> => {
     if (isArcTesting || isWelding) return null;
+    // [v1.1.343] 이 터치 보정값으로 이미 셀을 끝까지 용접했으면 처음부터 다시 시작할 때 확인.
+    // 블록마다 위치가 달라 매번 터치해야 함(사용자). 같은 셀을 나눠 하는 경우를 위해 막지 않고 확인창.
+    // '용접 계속'·'2패스만'·드라이런·용접 테스트는 묻지 않는다.
+    const isRealFreshStart =
+      !simMode && !options?.isDryRun && !options?.isWeldingTest && !options?.startFromClosest
+      && !(options?.twoPassHorizontal && options?.twoPassSettings?.secondPassOnly);
+    if (isRealFreshStart && isTouchOffsetsCompleted()) {
+      const ok = window.confirm(
+        '이 터치 보정값으로 이미 끝까지 용접했습니다.\n' +
+          "새 블록이면 '취소'를 누르고 터치센싱부터 하세요.\n" +
+          "같은 블록을 이어서 하는 경우에만 '확인'을 누르세요.",
+      );
+      log_useWeldingOperations.info('welding.touchOffsetUsedConfirm', `이미 쓴 터치 보정값으로 시작 확인: ${ok ? '진행' : '취소'}`);
+      if (!ok) return null;
+    }
     setIsWelding(true);
     stopRef.current = false;
     const context: WeldingExecutionContext = {
@@ -119,6 +142,11 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
       const result = await executeWelding(
         teachingPoints, robotState, simMode, context, jobId, jobName, options
       );
+      // [v1.1.343] 실제 용접이 끝까지 끝나면 이 터치 보정값을 '사용 완료'로 표시
+      if (!simMode && !options?.isDryRun && !options?.isWeldingTest
+        && result?.operationType === 'welding' && result.resultStatus === 'success') {
+        await markTouchOffsetsCompleted();
+      }
       return result;
     } finally {
       setIsWelding(false);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
-import { useTeachingPoints, useRobotControl, useJobManagement, useWeldingOperations, usePathTracking, useSchematicCalculations, usePathVisualization, useCenterlineNavigation, useWeldingHandlers, useWireControl, useCellSelectionHandlers, useAutoSavePoints } from './hooks';
+import { useTeachingPoints, useRobotControl, useJobManagement, useWeldingOperations, usePathTracking, useSchematicCalculations, usePathVisualization, useCenterlineNavigation, useWeldingHandlers, useWireControl, useCellSelectionHandlers, useAutoSavePoints, useTouchOffsetRestore } from './hooks';
 import { UnifiedWorkspaceCanvas, UCellConfig, TeachingTabContent, JobListModal, LeftSidebar, SecondarySidebar, ToolbarControls } from './components/index';
 import { CameraCaptureButton } from './components/CameraCaptureButton';
 import { FourPointControl } from './components/FourPointControl';
@@ -112,6 +112,8 @@ export function CellSelectionCore({
     updateJobName,
     JOBS_PER_PAGE,
   } = useJobManagement();
+  // [v1.1.343] 화면을 새로 열었을 때 저장된 터치 보정값을 확인창으로 되살린다
+  useTouchOffsetRestore(currentJobId, teachingPoints, updatePointTouchOffset);
   const {
     isWelding,
     isTouchSensing,

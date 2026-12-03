@@ -559,6 +559,10 @@ public:
     bool logDebug(const std::string& source, const std::string& action, const std::string& details);
     json getDebugLogs(int limit = 100);
     bool clearDebugLogs();
+    // [v1.1.343] 장비별 저장 값(app_state). 터치 보정값(touch_offset_last) 저장용
+    bool getAppState(const std::string& key, std::string& value, std::string& updatedAt);
+    bool setAppState(const std::string& key, const std::string& value);
+    bool deleteAppState(const std::string& key);
     bool logApp(const std::string& level, const std::string& source, const std::string& page,
                 const std::string& action, const std::string& message, const json& data = nullptr,
                 double duration_ms = -1, const std::string& error_code = "", const std::string& error_stack = "");
@@ -584,6 +588,7 @@ private:
     bool m_connected = false;
     bool m_hasPointGap = false;  // [v1.1.265] teaching_points.gap 칼럼이 있는가
     void ensurePointGapColumn();
+    void ensureAppStateTable();  // [v1.1.343]
     std::mutex m_mutex;
     std::string m_lastError;
     std::string m_host;

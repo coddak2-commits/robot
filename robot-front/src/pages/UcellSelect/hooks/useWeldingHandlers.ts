@@ -120,6 +120,8 @@ export function useWeldingHandlers({
           partWeldEnabled,
           suppressAlerts: true,
           skipHomeReturn: true,  // 자동 용접 흐름 - 용접이 끝나면 홈으로 감
+          jobId: currentJobId,
+          jobName: jobList.find(job => job.id === currentJobId)?.name ?? null,
           onUpdatePoint: (pointId: string, offset: { dx: number; dy: number; dz: number }) => {
             updatePointTouchOffset(pointId, offset);
           },
@@ -244,6 +246,8 @@ export function useWeldingHandlers({
         isDryRun: dryRunMode,
         manualSpeed: manualMoveSpeed,
         partWeldEnabled,
+        jobId: currentJobId,
+        jobName: jobList.find(job => job.id === currentJobId)?.name ?? null,
         onUpdatePoint: (pointId: string, offset: { dx: number; dy: number; dz: number }) => {
           updatePointTouchOffset(pointId, offset);
         },
@@ -259,6 +263,8 @@ export function useWeldingHandlers({
     dryRunMode,
     manualMoveSpeed,
     partWeldEnabled,
+    currentJobId,
+    jobList,
     clearAllTouchOffsets,
     updatePointTouchOffset,
     startTouchSensing,

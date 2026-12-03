@@ -5727,6 +5727,68 @@ void registerTeachingLogRoutes(
         }
         res.set_content(response.dump(), "application/json");
     });
+    // [v1.1.343] 장비별 저장 값(app_state). 화면이 터치 보정값을 저장·되살릴 때 쓴다.
+    server.Get(R"(/teaching/app-state/([A-Za-z0-9_]+))", [dbService](const httplib::Request& req, httplib::Response& res) {
+        HttpRouteHelpers::setCorsHeaders(res);
+        json response;
+        if (!dbService || !dbService->isConnected()) {
+            response["status_code"] = 500;
+            response["message"] = "Database not connected";
+            res.set_content(response.dump(), "application/json");
+            return;
+        }
+        std::string key = req.matches[1].str();
+        std::string value, updatedAt;
+        response["status_code"] = 200;
+        if (dbService->getAppState(key, value, updatedAt)) {
+            json parsed = json::parse(value, nullptr, false);
+            response["data"] = {{"value", parsed.is_discarded() ? json(nullptr) : parsed}, {"updated_at", updatedAt}};
+        } else {
+            response["data"] = {{"value", nullptr}};
+        }
+        res.set_content(response.dump(), "application/json");
+    });
+    server.Put(R"(/teaching/app-state/([A-Za-z0-9_]+))", [dbService](const httplib::Request& req, httplib::Response& res) {
+        HttpRouteHelpers::setCorsHeaders(res);
+        json response;
+        if (!dbService || !dbService->isConnected()) {
+            response["status_code"] = 500;
+            response["message"] = "Database not connected";
+            res.set_content(response.dump(), "application/json");
+            return;
+        }
+        json body = json::parse(req.body, nullptr, false);
+        if (body.is_discarded()) {
+            res.status = 400;
+            response["status_code"] = 400;
+            response["message"] = "Invalid JSON";
+            res.set_content(response.dump(), "application/json");
+            return;
+        }
+        std::string key = req.matches[1].str();
+        if (dbService->setAppState(key, body.dump())) {
+            response["status_code"] = 200;
+            FLOG_INFO("AppState", "저장: " + key);
+        } else {
+            response["status_code"] = 500;
+            response["message"] = "Failed to save state";
+            FLOG_ERROR("AppState", "저장 실패: " + key + " " + dbService->getLastError());
+        }
+        res.set_content(response.dump(), "application/json");
+    });
+    server.Delete(R"(/teaching/app-state/([A-Za-z0-9_]+))", [dbService](const httplib::Request& req, httplib::Response& res) {
+        HttpRouteHelpers::setCorsHeaders(res);
+        json response;
+        if (!dbService || !dbService->isConnected()) {
+            response["status_code"] = 500;
+            response["message"] = "Database not connected";
+            res.set_content(response.dump(), "application/json");
+            return;
+        }
+        std::string key = req.matches[1].str();
+        response["status_code"] = dbService->deleteAppState(key) ? 200 : 500;
+        res.set_content(response.dump(), "application/json");
+    });
     server.Get("/teaching/debug_logs", [dbService](const httplib::Request& req, httplib::Response& res) {
         HttpRouteHelpers::setCorsHeaders(res);
         json response;
@@ -7242,7 +7304,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.342"
+#define APP_VERSION_STRING "1.1.343"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>
@@ -9465,6 +9527,7 @@ bool DatabaseService::connect(const std::string& host,
     m_connected = true;
     std::cout << "[DatabaseService] Connected to MariaDB: " << m_host << ":" << m_port << "/" << m_database << std::endl;
     ensurePointGapColumn();
+    ensureAppStateTable();
     return true;
 }
 // [v1.1.265] teaching_points.gap 칼럼을 없으면 만든다(019). 만들지 못하면(권한 등)
@@ -10935,6 +10998,45 @@ json DatabaseService::getDebugLogs(int limit) {
 bool DatabaseService::clearDebugLogs() {
     std::lock_guard<std::mutex> lock(m_mutex);
     return executeQuery("TRUNCATE TABLE debug_logs");
+}
+// [v1.1.343] 장비별 저장 값 표(app_state). 없으면 만든다(021 과 별개, 마이그레이션 022 는 기록용).
+// 지금은 터치 보정값(state_key='touch_offset_last')만 쓴다. 값은 화면이 보낸 JSON 문자열 그대로.
+void DatabaseService::ensureAppStateTable() {
+    if (!executeQuery("CREATE TABLE IF NOT EXISTS app_state ("
+                      "state_key VARCHAR(64) NOT NULL PRIMARY KEY, "
+                      "state_value LONGTEXT, "
+                      "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")) {
+        FLOG_ERROR("DatabaseService", "app_state 표 만들기 실패: " + m_lastError);
+    }
+}
+bool DatabaseService::getAppState(const std::string& key, std::string& value, std::string& updatedAt) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    std::ostringstream query;
+    query << "SELECT state_value, updated_at FROM app_state WHERE state_key = '" << escapeString(key) << "'";
+    MYSQL_RES* result = executeSelect(query.str());
+    if (!result) return false;
+    MySqlResultGuard resultGuard(result);
+    MYSQL_ROW row = mysql_fetch_row(result);
+    if (!row) return false;
+    value = row[0] ? row[0] : "";
+    updatedAt = row[1] ? row[1] : "";
+    return true;
+}
+bool DatabaseService::setAppState(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    std::ostringstream query;
+    query << "INSERT INTO app_state (state_key, state_value) VALUES ('" << escapeString(key) << "', '"
+          << escapeString(value) << "') ON DUPLICATE KEY UPDATE state_value = VALUES(state_value)";
+    if (executeQuery(query.str())) return true;
+    ensureAppStateTable();
+    return executeQuery(query.str());
+}
+bool DatabaseService::deleteAppState(const std::string& key) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    std::ostringstream query;
+    query << "DELETE FROM app_state WHERE state_key = '" << escapeString(key) << "'";
+    return executeQuery(query.str());
 }
 // 로봇 에러 발생 시점(main_code/sub_code가 0->비0으로 전이) 기록. 반환값은 새로 생성된
 // robot_error_events.id (실패 시 -1) — 에러가 해제될 때 closeRobotErrorEvent()에 그대로 넘겨서

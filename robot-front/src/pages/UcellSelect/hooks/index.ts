@@ -9,6 +9,7 @@ export * from './usePathVisualization';
 export * from './useRobotControl';
 export * from './useSchematicCalculations';
 export * from './useTeachingPoints';
+export * from './useTouchOffsetRestore';
 export * from './useWeldingHandlers';
 export * from './useWeldingOperations';
 export * from './useWireControl';

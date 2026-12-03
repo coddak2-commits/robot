@@ -86,6 +86,9 @@ export interface TouchSensingOptions {
   suppressAlerts?: boolean;
   onUpdatePoint?: (pointId: string, offset: { dx: number; dy: number; dz: number }) => void;
   skipHomeReturn?: boolean;  // 터치센싱 후 자동 홈복귀 스킵 (자동용접 흐름용)
+  // [v1.1.343] 터치 보정값 저장용 작업 정보
+  jobId?: number | null;
+  jobName?: string | null;
 }
 export interface ClosestCenterlineResult {
   // 교시 원좌표 기준 센터라인 점. 실제 개선선은 여기에 centerlineOffset 을 더한 자리다.

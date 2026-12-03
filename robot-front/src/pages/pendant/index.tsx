@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useTeachingPoints, useRobotControl, useSchematicCalculations, useJobManagement, useWeldingOperations, usePathTracking, useWeldingHandlers } from '../UcellSelect/hooks';
+import { useTeachingPoints, useRobotControl, useSchematicCalculations, useJobManagement, useWeldingOperations, usePathTracking, useWeldingHandlers, useTouchOffsetRestore } from '../UcellSelect/hooks';
 import { UnifiedWorkspaceCanvas, UCellConfig } from '../UcellSelect/components';
 import { paramApi, Posture, deviationApi } from '../../lib/gapApi';
 import { pulseWireFeed, stopAllWireFeed, wireFeedDurationMs, WIRE_STOP_FAILED_MESSAGE, getTeachingJobs } from '../../lib';
@@ -174,6 +174,8 @@ const PendantInner: React.FC = () => {
   const { teachingRobotState, isRobotMoving, moveToPoint, startTeachingPolling, stopTeachingPolling } = useRobotControl();
 
   const { currentJobId, jobList, fetchJobList, loadJob, saveJob, overwriteJob, isSavingJob } = useJobManagement();
+  // [v1.1.343] 화면을 새로 열었을 때 저장된 터치 보정값을 확인창으로 되살린다
+  useTouchOffsetRestore(currentJobId, teachingPoints, updatePointTouchOffset);
   const {
     isWelding,
     isTouchSensing,
