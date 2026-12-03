@@ -1015,6 +1015,8 @@ const PendantInner: React.FC = () => {
         display: 'flex', flexDirection: 'column', gap: 8,
         background: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(6px)',
         border: '1px solid #334155', borderRadius: 12, padding: 10, minWidth: 180,
+        // [v1.1.344] 2패스 요약 글이 길면 도크가 옆으로 넓어져 캔버스(9~12번)를 가렸다. 폭 고정, 글은 줄바꿈.
+        width: DOCK_RESERVE - 16, boxSizing: 'border-box', overflowX: 'hidden', overflowWrap: 'anywhere',
         // [v1.1.269] 실행 도크 버튼 확대(장갑 터치)
       }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#cbd5e1', cursor: 'pointer', padding: '10px 8px', background: dryRun ? '#78350f' : '#1e293b', borderRadius: 8 }}>

@@ -1,0 +1,6 @@
+v1.1.344: 펜던트 실행 도크 폭 고정 (2패스 요약이 캔버스 가림)
+
+- pendant/index.tsx: 실행 도크 width = DOCK_RESERVE - 16, 긴 글 줄바꿈(overflowWrap anywhere), 가로 스크롤 숨김
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
