@@ -572,24 +572,39 @@ const PendantInner: React.FC = () => {
       }));
 
       // 조회 결과를 파트 내 모든 포인트에 적용
+      // [v1.1.342] 위빙 폭·좌/우 체류도 DB 값으로 (사용자 요청 2026-12-03). 위빙 종류·주파수는 포인트 값 그대로.
+      // 위빙이 없는 포인트(weavingType none, 예: 수평 1패스)는 위빙 값을 바꾸지 않는다.
+      const dbWeave = (pt: (typeof teachingPoints)[number], param: { weave_range_mm: number; weave_left_dwell_ms: number; weave_right_dwell_ms: number }) => {
+        if (!pt.weaveParams || !pt.weavingType || pt.weavingType === 'none') return null;
+        const range = Number(param.weave_range_mm);
+        const left = Number(param.weave_left_dwell_ms);
+        const right = Number(param.weave_right_dwell_ms);
+        if (![range, left, right].every(Number.isFinite)) return null;
+        return { weaveRange: range, weaveLeftStayTime: left, weaveRightStayTime: right };
+      };
       const updated = teachingPoints.map(pt => {
         const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
         if (idx < 0) return pt;
         const res = lookups[idx]?.res;
         if (!res?.param) return pt;
+        const weave = dbWeave(pt, res.param);
         return {
           ...pt,
           weldCurrent: Number(res.param.current_a),
           weldVoltage: Number(res.param.voltage_v),
           moveSpeed: Number(res.param.speed_cpm),
+          ...(weave && pt.weaveParams ? { weaveParams: { ...pt.weaveParams, ...weave } } : {}),
         };
       });
       // state에도 반영 (UI/재실행 대비)
       updated.forEach(pt => {
         const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
-        if (idx < 0 || !lookups[idx]?.res?.param) return;
+        const param = idx < 0 ? null : lookups[idx]?.res?.param;
+        if (!param) return;
         updatePointWeldParams(pt.id, Number(pt.weldVoltage), Number(pt.weldCurrent));
         updatePointSpeed(pt.id, Number(pt.moveSpeed));
+        const weave = dbWeave(pt, param);
+        if (weave) updatePointWeaveParams(pt.id, weave);
       });
 
       const missing = lookups.filter(l => !l.res?.param);
