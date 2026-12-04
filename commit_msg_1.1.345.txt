@@ -1,0 +1,7 @@
+v1.1.345: 펜던트에서 2패스 조건 요약 숨김
+
+- TwoPassControl: hideSummary 옵션 추가(기본 false, 용접부 선택 화면은 그대로)
+- pendant/index.tsx: hideSummary 사용. 실행 도크에서 용접 버튼이 스크롤 밖으로 밀리던 문제
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

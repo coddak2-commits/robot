@@ -51,6 +51,8 @@ interface TwoPassControlProps {
   settings: SecondPassSettings;
   onSettingsChange: (settings: SecondPassSettings) => void;
   disabled?: boolean;
+  /** [v1.1.345] 펜던트: 조건 요약(값) 숨김. 실행 버튼이 스크롤 밖으로 밀리지 않게 */
+  hideSummary?: boolean;
 }
 
 export const TwoPassControl: React.FC<TwoPassControlProps> = ({
@@ -59,6 +61,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   settings,
   onSettingsChange,
   disabled = false,
+  hideSummary = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SecondPassSettings>(settings);
@@ -139,7 +142,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           style={{ width: 22, height: 22, cursor: disabled ? 'not-allowed' : 'pointer' }} />
         수평 2패스
       </label>
-      {enabled && (
+      {enabled && !hideSummary && (
         <button onClick={openPopup} disabled={disabled}
           style={{
             padding: '8px 6px', fontSize: 12, fontWeight: 'bold', color: '#bbf7d0', background: '#0f2a1a',

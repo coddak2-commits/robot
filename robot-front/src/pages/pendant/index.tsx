@@ -1029,6 +1029,7 @@ const PendantInner: React.FC = () => {
           settings={twoPassSettings}
           onSettingsChange={setTwoPassSettings}
           disabled={isWelding}
+          hideSummary
         />
         {/* [v1.1.220] 펜던트에도 터치센싱 버튼 추가. 훅에는 이미 있었는데 화면에만 없었다. */}
         <button onClick={handleStartTouchSensing} disabled={isWelding || isTouchSensing || isRobotMoving}
