@@ -33,10 +33,13 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
     };
     // [v1.1.343] 실제 터치센싱이면 저장된 이전 보정값을 지우고, 끝나면 이번 결과를 저장한다.
     const saveOffsets = !options?.isDryRun;
-    if (saveOffsets) await clearSavedTouchOffsets();
+    // [v1.1.347] 지우기 응답을 기다리지 않고 바로 출발한다(12-04 펜던트에서 응답 대기로 출발이 5~8초 늦음).
+    // 저장 전에만 지우기가 끝났는지 확인해, 늦게 도착한 지우기가 새 값을 지우지 않게 한다.
+    const clearDone = saveOffsets ? clearSavedTouchOffsets() : Promise.resolve();
     try {
       const results = await executeTouchSensing(teachingPoints, robotState, options, context);
       if (saveOffsets && results.length > 0) {
+        await clearDone;
         await saveTouchOffsets(options?.jobId, options?.jobName, results);
       }
       return results;

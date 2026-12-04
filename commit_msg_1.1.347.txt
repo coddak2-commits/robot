@@ -1,0 +1,8 @@
+v1.1.347: 터치센싱 출발 지연 제거
+
+- useWeldingOperations: 저장된 터치 보정값 지우기(DELETE)를 기다리지 않고 바로 터치센싱 시작
+- 새 보정값 저장 직전에만 지우기 완료를 기다림(늦은 지우기가 새 값을 지우지 않게)
+- 12-04 펜던트 로그: 지우기 응답 대기로 출발이 5~8초 늦었음
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
