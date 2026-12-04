@@ -1,6 +1,6 @@
 import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addHorizontalSecondPass, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, ToolOffsetXYZ } from '../..';
 import { getToolCoordWithID } from '../../../../lib';
-import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
+import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, BatchMidChange, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
 import React from 'react';
 import { setWeldingPartOrder } from '../..';
@@ -999,6 +999,8 @@ export async function executeWelding(
       const id = (pointId ?? '').toLowerCase();
       return VERTICAL_PART_POINT_IDS.includes(id) || (hasCornerPartsInRun && CORNER_CONDITION_POINT_IDS.includes(id));
     };
+    // [v1.1.348] 수직 중간 조건을 실제로 바꾼 파트는 끝 크레이터를 바뀐 전류·전압에서 시작한다. key = 조건 포인트 id
+    const midCraterById = new Map<string, { current: number; voltage: number }>();
     const armArcTracking = async (point: TeachingPoint) => {
       if (!arcTrackingActive) return;
       const weaveCode = getWeaveTypeCode(point.weavingType ?? firstWeldPoint.weavingType);
@@ -1368,8 +1370,8 @@ export async function executeWelding(
           simMode && !isWeldingTest,
           safetySettings.gasPostFlowTime,
           endedWeave.code,
-          craterOnPartEnd ? (endedCond?.weldCurrent ?? firstWeldPoint?.weldCurrent) : undefined,
-          craterOnPartEnd ? (endedCond?.weldVoltage ?? firstWeldPoint?.weldVoltage) : undefined,
+          craterOnPartEnd ? (midCraterById.get(endedCond?.id ?? '')?.current ?? endedCond?.weldCurrent ?? firstWeldPoint?.weldCurrent) : undefined,
+          craterOnPartEnd ? (midCraterById.get(endedCond?.id ?? '')?.voltage ?? endedCond?.weldVoltage ?? firstWeldPoint?.weldVoltage) : undefined,
         );
         arcMayBeOn = false;
         // v1.1.201: 파트 종료 직후 트래킹을 끈다. 문서 4.3.1 예제와 예전 Lua 모두
@@ -2012,6 +2014,47 @@ export async function executeWelding(
       // 즉 중간 편차를 잡아주는 것이 없으므로, 휨이 커지면 이 판단을 다시 봐야 한다.
       const useWaypoints = false;
       const useSpline = sequenceSettings.splineMoveEnabled && batchPoints.length >= 2;
+      // [v1.1.348] 수직 중간 조건 변경(펜던트 gap 위 박스). 끝점 단일 이동이고 배치가 가운데점(P2/P8)부터일 때만.
+      // 로봇은 멈추지 않는다. core 가 실제 TCP z 가 가운데점 높이를 지나면 전류·전압·위빙을 바꾼다.
+      const midSpec = batchCondPoint?.id ? options?.verticalMidChange?.[batchCondPoint.id.toLowerCase()] : undefined;
+      const midFirstId = (weldingPoints[batchIndices[0]]?.id ?? '').toLowerCase();
+      let midChange: BatchMidChange | undefined;
+      if (midSpec && !useSpline && !useWaypoints && batchPoints.length >= 2 && (midFirstId === 'p2' || midFirstId === 'p8')) {
+        const bp = batchPoints[0];
+        const midZ = bp.tcp[2] + (bp.offset_flag ? (bp.offset[2] ?? 0) : 0);
+        const midApply = hasWelding && !(simMode && !isWeldingTest);
+        const wCode = getWeaveTypeCode(batchCondPoint?.weavingType ?? firstWeldPoint.weavingType);
+        const wp = batchCondPoint?.weaveParams;
+        midChange = {
+          z: midZ,
+          current: midSpec.current,
+          voltage: midSpec.voltage,
+          apply: midApply,
+          ...(wCode >= 0 && wp
+            ? {
+                weave: {
+                  type: wCode,
+                  freq: wp.weaveFrequency,
+                  range: midSpec.weaveRange ?? wp.weaveRange,
+                  left_stay: midSpec.weaveLeftStayTime ?? wp.weaveLeftStayTime,
+                  right_stay: midSpec.weaveRightStayTime ?? wp.weaveRightStayTime,
+                  circle: wp.weaveCircleRadio ?? 0,
+                },
+              }
+            : {}),
+        };
+        if (midApply && batchCondPoint?.id) {
+          midCraterById.set(batchCondPoint.id, { current: midSpec.current, voltage: midSpec.voltage });
+        }
+        log_weldingExecution.info(
+          'welding.batch.midChange',
+          `수직 중간 조건 변경: ${midFirstId.toUpperCase()} 높이 z=${midZ.toFixed(1)} 에서 gap ${midSpec.gapLower} -> ${midSpec.gapUpper}, `
+          + `${batchCondPoint?.weldCurrent}A/${batchCondPoint?.weldVoltage}V -> ${midSpec.current}A/${midSpec.voltage}V`
+          + `${midChange.weave ? `, 위빙 폭 ${midChange.weave.range} 체류 ${midChange.weave.left_stay}/${midChange.weave.right_stay}` : ''}`
+          + `${midApply ? '' : ' (아크 없음: 바꾸지 않고 위치만 로그)'}`,
+          midChange,
+        );
+      }
       log_weldingExecution.info(
         'welding.batch',
         useSpline
@@ -2045,7 +2088,7 @@ export async function executeWelding(
               splineType: sequenceSettings.splineType,
               averageTime: sequenceSettings.splineAverageTime,
             })
-          : await batchMoveL(batchPoints, { perPoint: useWaypoints, blendR: WAYPOINT_BLEND_MM });
+          : await batchMoveL(batchPoints, { perPoint: useWaypoints, blendR: WAYPOINT_BLEND_MM, midChange });
         // 배치는 블로킹 호출 1번이라 구간별 실측이 불가능하다. v1.1.133까지는 반환 후
         // 루프를 돌며 경과시간을 넣어, 첫 구간이 배치 전체 시간을 먹고 나머지는 0이 됐다.
         // 배치 안에서는 명령 속도가 동일하므로 거리 비율로 배분한다 (v1.1.134 수정).
@@ -2107,8 +2150,8 @@ export async function executeWelding(
         safetySettings.gasPostFlowTime,
         craterOnFinal
           ? buildCraterFill(
-              lastCond?.weldCurrent ?? firstWeldPoint?.weldCurrent,
-              lastCond?.weldVoltage ?? firstWeldPoint?.weldVoltage,
+              midCraterById.get(lastCond?.id ?? '')?.current ?? lastCond?.weldCurrent ?? firstWeldPoint?.weldCurrent,
+              midCraterById.get(lastCond?.id ?? '')?.voltage ?? lastCond?.weldVoltage ?? firstWeldPoint?.weldVoltage,
             )
           : undefined,
       );

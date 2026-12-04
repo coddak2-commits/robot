@@ -1415,6 +1415,15 @@ export interface BatchMovePoint {
   // 이 값이 없으면 core가 항상 수평 계수(0.175)를 적용해 수직 용접이 느려짐 (v1.1.129 수정).
   weaving_type?: string;
 }
+// [v1.1.348] 수직 중간 조건 변경. core 가 단일 MoveL 도중 TCP z >= z 가 되면 전류·전압·위빙을 바꾼다.
+// apply=false(드라이런)면 바꾸지 않고 위치만 로그.
+export interface BatchMidChange {
+  z: number;
+  current: number;
+  voltage: number;
+  apply: boolean;
+  weave?: { type: number; freq: number; range: number; left_stay: number; right_stay: number; circle: number };
+}
 export interface BatchMoveResult {
   status_code: number;
   data: {
@@ -1426,7 +1435,7 @@ export interface BatchMoveResult {
 }
 export const batchMoveL = async (
   points: BatchMovePoint[],
-  options?: { perPoint?: boolean; blendR?: number },
+  options?: { perPoint?: boolean; blendR?: number; midChange?: BatchMidChange },
 ): Promise<BatchMoveResult> => {
   try {
     const body: Record<string, unknown> = { points };
@@ -1434,6 +1443,7 @@ export const batchMoveL = async (
       body.per_point = true;
       if (options.blendR !== undefined) body.blend_r = options.blendR;
     }
+    if (options?.midChange) body.mid_change = options.midChange;
     const response = await api.post('/welding/batch-move', body, {
       // WELD_BATCH_SPEED_SCALE 복원으로 이동속도가 정상 속도(느림)로 돌아오면서
       // 긴 용접 패스는 5분을 넘길 수 있음 -> 30분으로 여유있게 설정.

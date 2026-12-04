@@ -1,0 +1,12 @@
+v1.1.348: 수직 중간 조건 변경 (gap 위·아래 박스)
+
+- pendant: 수직 gap 을 평균 대신 아래 박스로 조회, 위 박스가 다르면 따로 조회해 verticalMidChange 로 넘김
+- weldingExecution: 수직 단일 MoveL 배치(가운데점부터)에 mid_change(z, 전류, 전압, 위빙) 추가, 크레이터는 바뀐 값 기준
+- robotApi: batchMoveL midChange 옵션
+- core batch-move: mid_change 가 있으면 MoveL 동안 감시 스레드가 실제 TCP z 를 읽어 가운데점 높이에서
+  WeldingSetCurrent/WeldingSetVoltage/WeaveOnlineSetPara 를 잠금 없이 호출. apply=false 면 로그만
+- RobotService: setWeldingCurrentNoLock, setWeldingVoltageNoLock, weaveOnlineSetParaNoLock, readTcpNoLock
+- 기준 v1.1.347
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

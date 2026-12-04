@@ -113,6 +113,18 @@ export interface WeldingStartOptions {
   twoPassHorizontal?: boolean;
   // [v1.1.286] 2패스 수동 조건 (null 항목은 1패스 값)
   twoPassSettings?: SecondPassSettings;
+  // [v1.1.348] 수직 중간 조건 변경(펜던트 gap 위 박스). key = 수직 파트 조건 포인트 id(p3/p9)
+  verticalMidChange?: Record<string, VerticalMidChange>;
+}
+// [v1.1.348] 가운데점(P2/P8) 높이를 지나면 바꿀 값. null 이면 시작 값 그대로.
+export interface VerticalMidChange {
+  current: number;
+  voltage: number;
+  weaveRange: number | null;
+  weaveLeftStayTime: number | null;
+  weaveRightStayTime: number | null;
+  gapLower: number;
+  gapUpper: number;
 }
 export interface WeldingResult {
   operationType: 'welding' | 'dryrun' | 'simulation';

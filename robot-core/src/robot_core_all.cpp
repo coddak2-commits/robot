@@ -1166,6 +1166,28 @@ int RobotService::reverseWireFeed(int ioType, int wireFeed) {
     std::cout << "[RobotService] ReverseWireFeed (no mutex): " << wireFeed << std::endl;
     return m_robot.SetReverseWireFeed(ioType, wireFeed);
 }
+// [v1.1.348] 수직 중간 조건 변경용. 용접 MoveL 도중에 부르므로 m_mutex 를 잡지 않는다.
+int RobotService::setWeldingCurrentNoLock(int ioType, float current, int aoIndex, int blend) {
+    if (!m_connected) return -1;
+    return m_robot.WeldingSetCurrent(ioType, current, aoIndex, blend);
+}
+int RobotService::setWeldingVoltageNoLock(int ioType, float voltage, int aoIndex, int blend) {
+    if (!m_connected) return -1;
+    return m_robot.WeldingSetVoltage(ioType, voltage, aoIndex, blend);
+}
+int RobotService::weaveOnlineSetParaNoLock(int weaveNum, int weaveType, double freq, double range,
+                                           int leftStay, int rightStay, int circleRadio) {
+    if (!m_connected) return -1;
+    // WeaveSetPara 와 같게 대기 방식 0(주기에 대기 미포함), 대기 중 위치 정지 0
+    return m_robot.WeaveOnlineSetPara(weaveNum, weaveType, freq, 0, range, leftStay, rightStay, circleRadio, 0);
+}
+bool RobotService::readTcpNoLock(double out[6]) {
+    if (!m_connected) return false;
+    ROBOT_STATE_PKG s = {0};
+    if (m_robot.GetRobotRealTimeState(&s) != 0) return false;
+    for (int k = 0; k < 6; k++) out[k] = s.tl_cur_pos[k];
+    return true;
+}
 #include "robot_core_all.h"
 #include "robot_core_all.h"
 #include <iostream>
@@ -5133,6 +5155,70 @@ void registerWeldingBatchRoutes(
             std::vector<int> results;
             int completed = 0;
             bool stopped = false;
+            // [v1.1.348] 수직 중간 조건 변경(펜던트 gap 위 박스). 단일 MoveL 이 도는 동안 실제 TCP z 를 읽다가
+            // 가운데점 높이(mid_change.z)를 지나면 전류·전압·위빙을 바꾼다. 로봇은 멈추지 않는다.
+            // apply=false(드라이런)면 바꾸지 않고 위치만 로그.
+            struct MidChange {
+                bool on = false; bool apply = false; double z = 0; double current = 0; double voltage = 0;
+                bool weave = false; int wType = 0; double wFreq = 2.0; double wRange = 0;
+                int wLeft = 0; int wRight = 0; int wCircle = 0;
+            } mid;
+            if (body.contains("mid_change") && body["mid_change"].is_object()) {
+                auto& mc = body["mid_change"];
+                mid.on = true;
+                mid.apply = mc.value("apply", false);
+                mid.z = mc.value("z", 0.0);
+                mid.current = mc.value("current", 0.0);
+                mid.voltage = mc.value("voltage", 0.0);
+                if (mc.contains("weave") && mc["weave"].is_object()) {
+                    auto& w = mc["weave"];
+                    mid.weave = true;
+                    mid.wType = w.value("type", 0);
+                    mid.wFreq = w.value("freq", 2.0);
+                    mid.wRange = w.value("range", 0.0);
+                    mid.wLeft = w.value("left_stay", 0);
+                    mid.wRight = w.value("right_stay", 0);
+                    mid.wCircle = w.value("circle", 0);
+                }
+                FLOG_INFO("WeldBatch", "MidChange 준비: z>=" + std::to_string(mid.z) +
+                    " current=" + std::to_string(mid.current) + " voltage=" + std::to_string(mid.voltage) +
+                    (mid.weave ? " weave range=" + std::to_string(mid.wRange) + " stay=" +
+                        std::to_string(mid.wLeft) + "/" + std::to_string(mid.wRight) : std::string(" weave 그대로")) +
+                    (mid.apply ? "" : " (apply=false)"));
+            }
+            std::atomic<bool> midStop{false};
+            std::thread midThread;
+            if (mid.on && !g_batchStopFlag) {
+                midThread = std::thread([&robotService, &midStop, mid]() {
+                    bool done = false;
+                    double t[6] = {0};
+                    while (!midStop.load() && !g_batchStopFlag.load()) {
+                        if (robotService.readTcpNoLock(t) && t[2] >= mid.z) {
+                            if (mid.apply) {
+                                int rc = robotService.setWeldingCurrentNoLock(0, static_cast<float>(mid.current), 1, 0);
+                                int rv = robotService.setWeldingVoltageNoLock(0, static_cast<float>(mid.voltage), 0, 0);
+                                int rw = mid.weave ? robotService.weaveOnlineSetParaNoLock(0, mid.wType, mid.wFreq,
+                                    mid.wRange, mid.wLeft, mid.wRight, mid.wCircle) : 0;
+                                FLOG_INFO("WeldBatch", "MidChange 적용 at z=" + std::to_string(t[2]) +
+                                    ": current=" + std::to_string(mid.current) + " rc=" + std::to_string(rc) +
+                                    " voltage=" + std::to_string(mid.voltage) + " rv=" + std::to_string(rv) +
+                                    (mid.weave ? " weave rw=" + std::to_string(rw) : std::string("")));
+                            } else {
+                                FLOG_INFO("WeldBatch", "MidChange 위치 도달(적용 안 함) at z=" + std::to_string(t[2]));
+                            }
+                            done = true;
+                            break;
+                        }
+                        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                    }
+                    if (!done) FLOG_WARN("WeldBatch", "MidChange 미적용: 가운데 높이 전에 이동이 끝나거나 멈춤");
+                });
+            }
+            // 어느 경로로 나가든(정지·예외 포함) 감시 스레드를 멈추고 기다린다.
+            struct MidJoin {
+                std::atomic<bool>& stop; std::thread& th;
+                ~MidJoin() { stop = true; if (th.joinable()) th.join(); }
+            } midJoin{midStop, midThread};
             if (g_batchStopFlag) { stopped = true; }
             else {
                 int ret;
@@ -5143,6 +5229,8 @@ void registerWeldingBatchRoutes(
                     ret = robotService.moveL(tcp, tool, user,
                         speed, acc, ovl, blendR, 0, offsetFlag, offset, velMode);
                 }
+                midStop = true;
+                if (midThread.joinable()) midThread.join();
                 results.push_back(ret);
                 // 비상정지로 끊긴 MoveL도 SDK는 0을 돌려준다. 2026-09-15 로그에서
                 // EMERGENCY STOP 직후 "Batch complete: 2/2"로 기록돼 중단된 용접이
@@ -7304,7 +7392,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.347"
+#define APP_VERSION_STRING "1.1.348"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>

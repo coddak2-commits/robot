@@ -106,6 +106,13 @@ public:
                             double referSampleStartUd, double referSampleCountUd, double referenceCurrent);
     int forwardWireFeed(int ioType, int wireFeed);
     int reverseWireFeed(int ioType, int wireFeed);
+    // [v1.1.348] 수직 중간 조건 변경. 용접 MoveL 이 m_mutex 를 쥔 채 도는 동안 부르므로 잠금 없이 호출한다
+    // (와이어 송급 1.1.126 과 같은 방식. SDK 는 호출마다 XmlRpc 클라이언트를 새로 만든다).
+    int setWeldingCurrentNoLock(int ioType, float current, int aoIndex, int blend);
+    int setWeldingVoltageNoLock(int ioType, float voltage, int aoIndex, int blend);
+    int weaveOnlineSetParaNoLock(int weaveNum, int weaveType, double freq, double range,
+                                 int leftStay, int rightStay, int circleRadio);
+    bool readTcpNoLock(double out[6]);
     void setStateCallback(StateCallback callback);
     void setErrorCallback(ErrorCallback callback);
     void startStateMonitor(int intervalMs = 50);

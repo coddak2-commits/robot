@@ -556,20 +556,27 @@ const PendantInner: React.FC = () => {
       }
       // 파트별 gap → 파라미터 조회
       const partGapMap = getPartGapMap();
+      // [v1.1.348] 수직(gap 박스 2칸)은 평균 대신 아래 박스(2-3 / 8-9) gap 으로 시작 조건을 찾고,
+      // 위 박스(1-2 / 7-8)가 다르면 따로 찾아 가운데점(P2/P8) 높이에서 전류·전압·위빙을 바꾼다.
+      // gapPoints 는 [위 박스 포인트(p1/p7), 아래 박스 포인트(p2/p8)]. 두 박스가 같으면 종전과 같다.
       const lookups = await Promise.all(partGapMap.map(async pg => {
         const gaps = pg.gapPoints.map(id => teachingPoints.find(x => x.id === id)?.gap ?? 0);
-        const gap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+        const split = gaps.length === 2 && getPosture(pg.gapPoints[0]) === 'vertical';
+        const gap = split ? gaps[1] : gaps.reduce((a, b) => a + b, 0) / gaps.length;
+        const upperGap = split && gaps[0] !== gaps[1] ? gaps[0] : null;
+        const lookupGap = (g: number) => paramApi.lookup({
+          posture: getPosture(pg.gapPoints[0]),
+          gap: g,
+          thickness,
+          material: 'SS400',
+          joint: 'fillet',
+        });
         try {
-          const res = await paramApi.lookup({
-            posture: getPosture(pg.gapPoints[0]),
-            gap,
-            thickness,
-            material: 'SS400',
-            joint: 'fillet',
-          });
-          return { pg, res, gap };
+          const res = await lookupGap(gap);
+          const upperRes = upperGap !== null ? await lookupGap(upperGap) : null;
+          return { pg, res, gap, upperGap, upperRes };
         } catch (e: any) {
-          return { pg, res: null, gap, err: e };
+          return { pg, res: null, gap, upperGap, upperRes: null, err: e };
         }
       }));
 
@@ -609,7 +616,30 @@ const PendantInner: React.FC = () => {
         if (weave) updatePointWeaveParams(pt.id, weave);
       });
 
-      const missing = lookups.filter(l => !l.res?.param);
+      // [v1.1.348] 위 박스 조건이 시작 조건과 다르면 가운데점 높이에서 바꾼다 (key = 수직 파트 첫 포인트 p3/p9)
+      const verticalMidChange: Record<string, {
+        current: number; voltage: number; weaveRange: number | null;
+        weaveLeftStayTime: number | null; weaveRightStayTime: number | null; gapLower: number; gapUpper: number;
+      }> = {};
+      lookups.forEach(l => {
+        if (l.upperGap === null || !l.res?.param || !l.upperRes?.param) return;
+        const lo = l.res.param;
+        const up = l.upperRes.param;
+        const fin = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null);
+        const keys = ['current_a', 'voltage_v', 'weave_range_mm', 'weave_left_dwell_ms', 'weave_right_dwell_ms'] as const;
+        if (keys.every(k => fin(lo[k]) === fin(up[k]))) return;
+        verticalMidChange[l.pg.points[0]] = {
+          current: Number(up.current_a),
+          voltage: Number(up.voltage_v),
+          weaveRange: fin(up.weave_range_mm),
+          weaveLeftStayTime: fin(up.weave_left_dwell_ms),
+          weaveRightStayTime: fin(up.weave_right_dwell_ms),
+          gapLower: l.gap,
+          gapUpper: l.upperGap,
+        };
+      });
+
+      const missing = lookups.filter(l => !l.res?.param || (l.upperGap !== null && !l.upperRes?.param));
       if (missing.length) {
         showAlert(`파라미터 조회 실패: ${missing.length}개 파트 (gap 없음/미매칭)`, { type: 'warning' });
       }
@@ -628,6 +658,7 @@ const PendantInner: React.FC = () => {
           isDryRun: dryRun,
           twoPassHorizontal: twoPass,
           twoPassSettings,
+          ...(Object.keys(verticalMidChange).length ? { verticalMidChange } : {}),
         });
       } finally {
         stopTracking();
