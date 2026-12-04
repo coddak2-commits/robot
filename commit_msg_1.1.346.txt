@@ -1,0 +1,7 @@
+v1.1.346: 수평 2패스 순서 원래대로 (1패스 -> 2패스 -> 수직)
+
+- UcellSelect/index.tsx addHorizontalSecondPass: 1.1.340 의 2패스를 수직 뒤로 옮기는 블록 제거
+- weldingExecution viaHomeToSecondPass 는 남겨 둠(이 순서에서는 걸리지 않음)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

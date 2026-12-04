@@ -1113,27 +1113,9 @@ export const addHorizontalSecondPass = (
       })),
     });
   }
-  // [v1.1.340] 순서 변경(사용자 요청 2026-12-02): 수평 1패스 -> 같은 쪽 수직 -> 수평 2패스.
-  // 2패스를 같은 쪽 수직 파트 바로 뒤로 옮긴다. 그 수직이 실행되지 않으면(패스 체크) 종전대로 1패스 바로 뒤.
-  // 수직 끝(P1/P7) -> 2패스 시작 전환은 weldingExecution 에서 홈을 거친다(viaHomeToSecondPass).
-  // 2패스만(secondPassOnly)은 수직을 안 하므로 옮기지 않는다. findClosestCenterlinePoint 도 이 함수를 써서 순서가 같다.
-  if (!secondPassOnly) {
-    const groupOf = (p: ExecutablePart) => groups.findIndex(g => p.pointIds.every(id => g.includes(id)));
-    for (const sp of result.filter(p => p.name.endsWith(' 2패스'))) {
-      const idx = result.indexOf(sp);
-      const verticalGroup = groupOf(sp) === 0 ? 1 : 3;
-      let last = -1;
-      for (let j = idx + 1; j < result.length; j++) {
-        const g = groupOf(result[j]);
-        if (g === verticalGroup) last = j;
-        else if (g === 0 || g === 2) break;
-      }
-      if (last > idx && result.slice(idx + 1, last + 1).some(p => p.shouldExecute)) {
-        result.splice(idx, 1);
-        result.splice(last, 0, sp);
-      }
-    }
-  }
+  // [v1.1.346] 1.1.340 순서 변경(수평 1패스 -> 수직 -> 2패스)을 되돌림(사용자 요청 2026-12-04).
+  // 다시 수평 1패스 -> 수평 2패스 -> 같은 쪽 수직. 2패스는 위 루프에서 1패스 바로 뒤에 붙는다.
+  // weldingExecution 의 viaHomeToSecondPass(수직 끝 -> 2패스 홈 경유)는 이 순서에서는 걸리지 않는다.
   return result;
 };
 export const flattenExecutableParts = (executableParts: ExecutablePart[]): TeachingPoint[] => {
