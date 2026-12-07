@@ -1,0 +1,6 @@
+v1.1.350: 대시보드 요약 박스 작게 (작은 화면)
+
+- Dashboard.tsx: 작은 화면(가로 1279 이하 또는 세로 719 이하)에서 db-stat 여백 6/10px, 아이콘 18px, 숫자 16px, 설명 12px
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
