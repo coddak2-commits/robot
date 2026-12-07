@@ -134,58 +134,8 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <div className="db-gap grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* 로봇 실시간 */}
-        <div className="lg:col-span-3 db-card bg-gray-800/60 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-              <Cpu className="w-6 h-6 text-cyan-400" />
-              로봇 실시간
-            </h2>
-            <span className={`px-4 py-2 rounded-full text-sm font-medium ${getStatusBg(robotStatus)} ${getStatusColor(robotStatus)}`}>
-              {getStatusText(robotStatus)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-gray-900/60 rounded-xl p-4 border border-gray-700/50">
-              <div className="text-gray-400 text-sm mb-3 font-medium">조인트 각도 (°)</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(robot?.joints ?? [0, 0, 0, 0, 0, 0]).map((v, i) => (
-                  <div key={i} className="text-center p-2 bg-gray-800/50 rounded-lg">
-                    <div className="text-gray-500 text-xs font-medium">J{i + 1}</div>
-                    <div className="text-cyan-400 font-mono text-sm">{v.toFixed(1)}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-gray-900/60 rounded-xl p-4 border border-gray-700/50">
-              <div className="text-gray-400 text-sm mb-3 font-medium">TCP 위치 (mm / °)</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(robot?.tcp ?? [0, 0, 0, 0, 0, 0]).map((v, i) => {
-                  const labels = ['X', 'Y', 'Z', 'RX', 'RY', 'RZ'];
-                  return (
-                    <div key={i} className="text-center p-2 bg-gray-800/50 rounded-lg">
-                      <div className="text-gray-500 text-xs font-medium">{labels[i]}</div>
-                      <div className="text-cyan-400 font-mono text-sm">{v.toFixed(1)}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {!robot?.connected && (
-            <div className="db-warn mt-4 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 text-sm text-center">
-              로봇 미연결 — Robot Core 서버 상태를 확인하세요
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* 알림 + 빠른 이동 */}
-      <div className="db-gap grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+      <div className="db-gap grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="db-card bg-gray-800/60 backdrop-blur-sm rounded-2xl p-6 border border-gray-700/50">
           <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2">
             <AlertTriangle className="w-6 h-6 text-yellow-400" />

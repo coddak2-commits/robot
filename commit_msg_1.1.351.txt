@@ -1,0 +1,6 @@
+v1.1.351: 대시보드 로봇 실시간 패널 삭제
+
+- Dashboard.tsx: 로봇 실시간 패널(조인트/TCP/상태 배지/미연결 문구) 삭제, 아래 알림+빠른 이동 줄의 mt-6 제거
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
