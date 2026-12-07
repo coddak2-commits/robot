@@ -694,6 +694,7 @@ const PendantInner: React.FC = () => {
           canvasHeight={canvasH}
           animated
           currentPointId={isWelding && currentPointIndex >= 0 ? weldPoints[currentPointIndex]?.id ?? null : null}
+          showDimensions={false}
         />
 
         {/* 세그먼트별 갭 입력 오버레이 */}

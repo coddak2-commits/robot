@@ -39,6 +39,7 @@ const UnifiedWorkspaceCanvasComponent: React.FC<UnifiedWorkspaceCanvasProps> = (
   onReorderPoints,
   currentPointId,
   className = '',
+  showDimensions = true,
 }) => {
   const mergedColors = { ...DEFAULT_COLORS, ...colors };
   const { bounds: configBounds, showGrid, gridSpacing } = { ...DEFAULT_WORKSPACE, ...workspaceConfig };
@@ -205,7 +206,7 @@ const UnifiedWorkspaceCanvasComponent: React.FC<UnifiedWorkspaceCanvasProps> = (
         />
       )}
       {}
-      {weldPoints.length > 0 && (
+      {showDimensions && weldPoints.length > 0 && (
         <DimensionLinesLayer
           points={weldPoints}
           transform={transform}

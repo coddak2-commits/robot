@@ -92,6 +92,8 @@ export interface UnifiedWorkspaceCanvasProps {
   onReorderPoints?: (activeId: string, overId: string) => void;
   currentPointId?: string | null;
   className?: string;
+  // [v1.1.349] 포인트 사이 길이(치수선) 표시. 펜던트는 gap 박스가 가려서 끈다. 기본 true
+  showDimensions?: boolean;
 }
 export const DEFAULT_WORKSPACE: WorkspaceConfig = {
   bounds: { minX: -500, maxX: 500, minY: -500, maxY: 500 },

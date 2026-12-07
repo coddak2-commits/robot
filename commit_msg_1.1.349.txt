@@ -1,0 +1,7 @@
+v1.1.349: 펜던트 치수선(포인트 사이 길이) 표시 삭제
+
+- UnifiedWorkspaceCanvas: showDimensions 옵션(기본 true)
+- pendant/index.tsx: showDimensions={false}
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
