@@ -1,0 +1,6 @@
+v1.1.358: 대시보드 요약 박스 조금 키움
+
+- dashboard/Dashboard.tsx: 작은 화면 .db-stat padding 6px 10px -> 9px 12px, radius 10 -> 12, svg 18 -> 20, text-2xl 16/20 -> 19/24, text-sm 12/15 -> 13/17
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
