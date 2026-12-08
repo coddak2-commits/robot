@@ -90,7 +90,6 @@ const ParamsInner: React.FC = () => {
             <th style={cellStyle}>전류(A)</th>
             <th style={cellStyle}>전압(V)</th>
             <th style={cellStyle}>속도(cpm)</th>
-            <th style={cellStyle}>스틱아웃</th>
             <th style={cellStyle}>위빙</th>
             <th style={cellStyle}>상태</th>
             <th style={cellStyle}>액션</th>
@@ -103,7 +102,6 @@ const ParamsInner: React.FC = () => {
               <td style={cellStyle}>{p.current_a}</td>
               <td style={cellStyle}>{p.voltage_v}</td>
               <td style={cellStyle}>{p.speed_cpm}</td>
-              <td style={cellStyle}>{p.stickout_mm}</td>
               <td style={cellStyle}>{p.weave_enabled ? `${weaveTypeLabel(p.weave_type)} ${p.weave_freq_hz}Hz/${p.weave_range_mm}mm, 체류 ${p.weave_left_dwell_ms}/${p.weave_right_dwell_ms}ms` : 'OFF'}</td>
               <td style={cellStyle}>{p.active ? '활성' : '비활성'}</td>
               <td style={cellStyle}>
@@ -157,6 +155,7 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
     current_a: param?.current_a ?? 200,
     voltage_v: param?.voltage_v ?? 24,
     speed_cpm: param?.speed_cpm ?? 15,
+    // [v1.1.357] 스틱아웃 칸 숨김(용접에 안 쓰임, 사용자 요청 2026-12-08). DB 필수 칸이라 값은 그대로 보냄
     stickout_mm: param?.stickout_mm ?? 20,
     weave_enabled: param?.weave_enabled ?? true,
     weave_type: param?.weave_type ?? 0,
@@ -227,9 +226,6 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
           </label>
           <label>속도 (cpm)
             <input type="number" value={form.speed_cpm} onChange={e => update('speed_cpm', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
-          </label>
-          <label>스틱아웃 (mm)
-            <input type="number" value={form.stickout_mm} onChange={e => update('stickout_mm', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
           </label>
           <label>위빙 형태
             <select value={form.weave_type ?? 0} onChange={e => update('weave_type', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>

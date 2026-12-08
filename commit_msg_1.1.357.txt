@@ -1,0 +1,6 @@
+v1.1.357: 용접 파라미터 화면 스틱아웃 칸 숨김
+
+- params/index.tsx: 목록 스틱아웃 열과 편집 입력 칸 삭제. stickout_mm 은 DB 필수 칸이라 폼 값(기존 값 또는 20)은 계속 전송
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
