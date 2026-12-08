@@ -1,0 +1,8 @@
+v1.1.356: 용접부 선택 캔버스 치수선 숨김, 대시보드 작은 화면 기준 1280x800, 작업 목록 여백
+
+- UcellSelect/index.tsx: UnifiedWorkspaceCanvas showDimensions={false}
+- dashboard/Dashboard.tsx: @media (max-width: 1279px), (max-height: 719px) -> (max-width: 1280px), (max-height: 800px)
+- jobs/JobManagement.tsx: 1280x800 이하에서 .jm-row 위아래 padding 12px
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

@@ -178,6 +178,8 @@ const JobManagement: React.FC = () => {
   }
   return (
     <PageLayout>
+      {/* [v1.1.356] 펜던트(1280x800): 작업 목록 한 줄 위아래 여백만 20px -> 12px (사용자 요청 2026-12-08). 더 작은 화면은 아래 규칙이 덮어씀 */}
+      <style>{`@media (max-width: 1280px), (max-height: 800px) { .jm-row.jm-row { padding-top: 12px; padding-bottom: 12px; } }`}</style>
       <style>{`@media (max-width: 1279px), (max-height: 719px) { .jm-stat.jm-stat { gap: 8px; margin-bottom: 10px; } .jm-stat > div { padding: 8px 10px; border-radius: 12px; } .jm-stat .w-12 { width: 32px; height: 32px; } .jm-stat svg { width: 16px; height: 16px; } .jm-stat .text-2xl { font-size: 20px; line-height: 24px; } .jm-stat .text-sm { font-size: 12.5px; line-height: 16px; } .jm-stat > button { padding: 8px; border-radius: 12px; font-size: 13px; min-height: 0; } .jm-tabs.jm-tabs { margin-bottom: 10px; } .jm-tabs button { padding-top: 2px; padding-bottom: 2px; min-height: 34px; font-size: 14px; } .jm-tabs button svg { width: 16px; height: 16px; } .jm-filter.jm-filter { margin-bottom: 8px; } .jm-filter input, .jm-filter select { min-height: 34px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; } .jm-list > * + * { margin-top: 8px; } .jm-row.jm-row { padding: 10px 14px; border-radius: 12px; } .jm-row h3 { font-size: 15px; } .jm-row .mb-2 { margin-bottom: 2px; } .jm-row button { min-height: 36px; padding: 6px; } }`}</style>
       <div className="jm-stat grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
         <StatCard icon={<List className="w-6 h-6 text-blue-400" />} label="전체 작업" value={jobs.length} color="blue" />

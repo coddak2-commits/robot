@@ -623,6 +623,8 @@ export function CellSelectionCore({
                         canvasHeight={canvasFitH}
                         animated={true}
                         currentPointId={isWelding && currentPointIndex >= 0 ? teachingWeldPoints[currentPointIndex]?.id ?? null : null}
+                        // [v1.1.356] 치수선(길이) 숨김 - 펜던트(1.1.349)와 통일 (사용자 요청 2026-12-08)
+                        showDimensions={false}
                       />
                       <div className="cv-cap w-full mt-4 flex items-center justify-center gap-4 text-gray-400 text-sm">
                         <span>폭: {selectedWidth}mm x 높이: {selectedHeight || '---'}mm</span>
