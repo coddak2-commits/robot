@@ -86,6 +86,7 @@ export interface WeldingParamCreate {
   speed_cpm: number;
   stickout_mm: number;
   weave_enabled?: boolean;
+  weave_type?: number;
   weave_freq_hz?: number;
   weave_range_mm?: number;
   weave_left_dwell_ms?: number;

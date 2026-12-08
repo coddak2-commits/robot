@@ -2033,8 +2033,8 @@ export async function executeWelding(
           ...(wCode >= 0 && wp
             ? {
                 weave: {
-                  type: wCode,
-                  freq: wp.weaveFrequency,
+                  type: midSpec.weaveType != null && midSpec.weaveType >= 0 ? midSpec.weaveType : wCode,
+                  freq: midSpec.weaveFrequency ?? wp.weaveFrequency,
                   range: midSpec.weaveRange ?? wp.weaveRange,
                   left_stay: midSpec.weaveLeftStayTime ?? wp.weaveLeftStayTime,
                   right_stay: midSpec.weaveRightStayTime ?? wp.weaveRightStayTime,
@@ -2050,7 +2050,7 @@ export async function executeWelding(
           'welding.batch.midChange',
           `수직 중간 조건 변경: ${midFirstId.toUpperCase()} 높이 z=${midZ.toFixed(1)} 에서 gap ${midSpec.gapLower} -> ${midSpec.gapUpper}, `
           + `${batchCondPoint?.weldCurrent}A/${batchCondPoint?.weldVoltage}V -> ${midSpec.current}A/${midSpec.voltage}V`
-          + `${midChange.weave ? `, 위빙 폭 ${midChange.weave.range} 체류 ${midChange.weave.left_stay}/${midChange.weave.right_stay}` : ''}`
+          + `${midChange.weave ? `, 위빙 형태 ${midChange.weave.type} ${midChange.weave.freq}Hz 폭 ${midChange.weave.range} 체류 ${midChange.weave.left_stay}/${midChange.weave.right_stay}` : ''}`
           + `${midApply ? '' : ' (아크 없음: 바꾸지 않고 위치만 로그)'}`,
           midChange,
         );

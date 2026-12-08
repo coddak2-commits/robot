@@ -7,7 +7,7 @@ import { readLastJobId, writeLastJobId } from '../../lib/lastJob';
 import { setOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBusy';
 import { getRobotError, resetRobotError, connectRobotSDK, getWeldingPartOrder } from '../../lib/robotApi/index';
 import { getAlarmGuide } from '../../lib/robotAlarmGuide';
-import { setWeldingPartOrder, hasCornerParts, DEFAULT_SECOND_PASS_SETTINGS, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage } from '../UcellSelect';
+import { setWeldingPartOrder, hasCornerParts, DEFAULT_SECOND_PASS_SETTINGS, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS } from '../UcellSelect';
 import { TwoPassControl } from '../UcellSelect/components/TwoPassControl';
 import { RequireRole } from '../../contexts/gapAuth';
 import { useAlert } from '../../contexts';
@@ -581,28 +581,56 @@ const PendantInner: React.FC = () => {
       }));
 
       // 조회 결과를 파트 내 모든 포인트에 적용
-      // [v1.1.342] 위빙 폭·좌/우 체류도 DB 값으로 (사용자 요청 2026-12-03). 위빙 종류·주파수는 포인트 값 그대로.
-      // 위빙이 없는 포인트(weavingType none, 예: 수평 1패스)는 위빙 값을 바꾸지 않는다.
-      const dbWeave = (pt: (typeof teachingPoints)[number], param: { weave_range_mm: number; weave_left_dwell_ms: number; weave_right_dwell_ms: number }) => {
-        if (!pt.weaveParams || !pt.weavingType || pt.weavingType === 'none') return null;
+      // [v1.1.342] 위빙 폭·좌/우 체류도 DB 값으로 (사용자 요청 2026-12-03).
+      // [v1.1.352] 위빙 사용·형태·주파수도 DB 값으로 (사용자 요청 2026-12-07). 위빙 사용(weave_enabled) 0 이면 위빙 없음
+      // (수평 1패스. 2패스 위빙은 2패스 창 값). 체류는 왼쪽 기준 값이고, 오른쪽 수평은 좌/우를 바꿔 넣는다
+      // (기본값 300/0 <-> 0/300, 2패스 창과 같은 방식). 수직은 양쪽 같은 값.
+      // DB 형태 번호가 목록에 없거나 숫자가 아니면 그 포인트의 위빙은 포인트 값 그대로 둔다.
+      type DbWeaveParam = {
+        weave_enabled: boolean | number; weave_type: number; weave_freq_hz: number;
+        weave_range_mm: number; weave_left_dwell_ms: number; weave_right_dwell_ms: number;
+      };
+      const isRightHorizontal = (pg: (typeof partGapMap)[number]) =>
+        getPosture(pg.gapPoints[0]) === 'horizontal' && pg.points.some(id => ['p10', 'p11', 'p12'].includes(id));
+      const baseWeave = (id: string) => {
+        if (getPosture(id) === 'vertical') return VERTICAL_WEAVE_PARAMS;
+        return ['p10', 'p11', 'p12'].includes(id) ? HORIZONTAL_RIGHT_WEAVE_PARAMS : HORIZONTAL_LEFT_WEAVE_PARAMS;
+      };
+      const dbWeave = (pt: (typeof teachingPoints)[number], param: DbWeaveParam, mirror: boolean) => {
+        const enabled = param.weave_enabled === true || Number(param.weave_enabled) === 1;
+        if (!enabled) return { weavingType: 'none', weaveParams: null };
+        const opt = WEAVING_TYPE_OPTIONS.find(o => o.code >= 0 && o.code === Number(param.weave_type));
+        const freq = Number(param.weave_freq_hz);
         const range = Number(param.weave_range_mm);
         const left = Number(param.weave_left_dwell_ms);
         const right = Number(param.weave_right_dwell_ms);
-        if (![range, left, right].every(Number.isFinite)) return null;
-        return { weaveRange: range, weaveLeftStayTime: left, weaveRightStayTime: right };
+        if (!opt || ![freq, range, left, right].every(Number.isFinite)) return null;
+        return {
+          weavingType: opt.value,
+          weaveParams: {
+            ...(pt.weaveParams ?? baseWeave(pt.id)),
+            weaveFrequency: freq,
+            weaveRange: range,
+            weaveLeftStayTime: mirror ? right : left,
+            weaveRightStayTime: mirror ? left : right,
+          },
+        };
       };
+      const weaveById: Record<string, ReturnType<typeof dbWeave>> = {};
       const updated = teachingPoints.map(pt => {
         const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
         if (idx < 0) return pt;
         const res = lookups[idx]?.res;
         if (!res?.param) return pt;
-        const weave = dbWeave(pt, res.param);
+        const weave = dbWeave(pt, res.param, isRightHorizontal(partGapMap[idx]));
+        weaveById[pt.id] = weave;
         return {
           ...pt,
           weldCurrent: Number(res.param.current_a),
           weldVoltage: Number(res.param.voltage_v),
           moveSpeed: Number(res.param.speed_cpm),
-          ...(weave && pt.weaveParams ? { weaveParams: { ...pt.weaveParams, ...weave } } : {}),
+          ...(weave ? { weavingType: weave.weavingType } : {}),
+          ...(weave?.weaveParams ? { weaveParams: weave.weaveParams } : {}),
         };
       });
       // state에도 반영 (UI/재실행 대비)
@@ -612,21 +640,25 @@ const PendantInner: React.FC = () => {
         if (!param) return;
         updatePointWeldParams(pt.id, Number(pt.weldVoltage), Number(pt.weldCurrent));
         updatePointSpeed(pt.id, Number(pt.moveSpeed));
-        const weave = dbWeave(pt, param);
-        if (weave) updatePointWeaveParams(pt.id, weave);
+        const weave = weaveById[pt.id];
+        if (weave) {
+          updatePointWeavingType(pt.id, weave.weavingType);
+          if (weave.weaveParams) updatePointWeaveParams(pt.id, weave.weaveParams);
+        }
       });
 
       // [v1.1.348] 위 박스 조건이 시작 조건과 다르면 가운데점 높이에서 바꾼다 (key = 수직 파트 첫 포인트 p3/p9)
       const verticalMidChange: Record<string, {
         current: number; voltage: number; weaveRange: number | null;
         weaveLeftStayTime: number | null; weaveRightStayTime: number | null; gapLower: number; gapUpper: number;
+        weaveType: number | null; weaveFrequency: number | null;
       }> = {};
       lookups.forEach(l => {
         if (l.upperGap === null || !l.res?.param || !l.upperRes?.param) return;
         const lo = l.res.param;
         const up = l.upperRes.param;
         const fin = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null);
-        const keys = ['current_a', 'voltage_v', 'weave_range_mm', 'weave_left_dwell_ms', 'weave_right_dwell_ms'] as const;
+        const keys = ['current_a', 'voltage_v', 'weave_range_mm', 'weave_left_dwell_ms', 'weave_right_dwell_ms', 'weave_type', 'weave_freq_hz'] as const;
         if (keys.every(k => fin(lo[k]) === fin(up[k]))) return;
         verticalMidChange[l.pg.points[0]] = {
           current: Number(up.current_a),
@@ -636,6 +668,9 @@ const PendantInner: React.FC = () => {
           weaveRightStayTime: fin(up.weave_right_dwell_ms),
           gapLower: l.gap,
           gapUpper: l.upperGap,
+          // [v1.1.352] 위 박스의 위빙 형태·주파수 (위빙 사용이 꺼진 행이면 null -> 시작 값 그대로)
+          weaveType: up.weave_enabled === true || Number(up.weave_enabled) === 1 ? fin(up.weave_type) : null,
+          weaveFrequency: fin(up.weave_freq_hz),
         };
       });
 

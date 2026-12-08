@@ -2,6 +2,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { paramApi, WeldingParam, WeldingParamCreate, Posture } from '../../lib/gapApi';
 import { useAlert } from '../../contexts';
+import { WEAVING_TYPE_OPTIONS } from '../UcellSelect';
+// [v1.1.352] 위빙 형태 번호(weave_type) -> 이름. 펜던트가 용접 시작 때 이 번호로 위빙 형태를 정한다.
+const weaveTypeLabel = (code: number) => WEAVING_TYPE_OPTIONS.find(o => o.code >= 0 && o.code === Number(code))?.label ?? `번호 ${code}`;
 
 const THICKNESS_OPTIONS = [18, 20, 22, 23];
 const GAP_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
@@ -101,7 +104,7 @@ const ParamsInner: React.FC = () => {
               <td style={cellStyle}>{p.voltage_v}</td>
               <td style={cellStyle}>{p.speed_cpm}</td>
               <td style={cellStyle}>{p.stickout_mm}</td>
-              <td style={cellStyle}>{p.weave_enabled ? `${p.weave_freq_hz}Hz/${p.weave_range_mm}mm` : 'OFF'}</td>
+              <td style={cellStyle}>{p.weave_enabled ? `${weaveTypeLabel(p.weave_type)} ${p.weave_freq_hz}Hz/${p.weave_range_mm}mm, 체류 ${p.weave_left_dwell_ms}/${p.weave_right_dwell_ms}ms` : 'OFF'}</td>
               <td style={cellStyle}>{p.active ? '활성' : '비활성'}</td>
               <td style={cellStyle}>
                 {p.active ? (
@@ -156,8 +159,12 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
     speed_cpm: param?.speed_cpm ?? 15,
     stickout_mm: param?.stickout_mm ?? 20,
     weave_enabled: param?.weave_enabled ?? true,
+    weave_type: param?.weave_type ?? 0,
     weave_freq_hz: param?.weave_freq_hz ?? 1.5,
     weave_range_mm: param?.weave_range_mm ?? 3.0,
+    // [v1.1.352] 위빙 좌/우 체류 (펜던트가 용접 시작 때 DB 값으로 씀)
+    weave_left_dwell_ms: param?.weave_left_dwell_ms ?? 0,
+    weave_right_dwell_ms: param?.weave_right_dwell_ms ?? 0,
     material: 'SS400',
     thickness_mm: param?.thickness_mm ?? initialThickness,
     joint_type: 'fillet',
@@ -224,11 +231,22 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
           <label>스틱아웃 (mm)
             <input type="number" value={form.stickout_mm} onChange={e => update('stickout_mm', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
           </label>
+          <label>위빙 형태
+            <select value={form.weave_type ?? 0} onChange={e => update('weave_type', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>
+              {WEAVING_TYPE_OPTIONS.filter(o => o.code >= 0).map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+            </select>
+          </label>
           <label>위빙 주파수 (Hz)
             <input type="number" step={0.1} value={form.weave_freq_hz} onChange={e => update('weave_freq_hz', parseFloat(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
           </label>
           <label>위빙 폭 (mm)
             <input type="number" step={0.1} value={form.weave_range_mm} onChange={e => update('weave_range_mm', parseFloat(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
+          </label>
+          <label>좌 체류 (ms, 왼쪽 기준)
+            <input type="number" step={10} min={0} value={form.weave_left_dwell_ms} onChange={e => update('weave_left_dwell_ms', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
+          </label>
+          <label>우 체류 (ms, 왼쪽 기준)
+            <input type="number" step={10} min={0} value={form.weave_right_dwell_ms} onChange={e => update('weave_right_dwell_ms', parseInt(e.target.value))} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }} />
           </label>
           <label>
             <input type="checkbox" checked={form.weave_enabled} onChange={e => update('weave_enabled', e.target.checked)} />

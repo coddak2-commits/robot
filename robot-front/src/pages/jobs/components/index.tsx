@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { Play, Pause, Square, ChevronRight, ChevronLeft, MapPin, RotateCcw, Calendar, Clock, Trash2, Edit3, Check, X } from 'lucide-react';
+import { ChevronRight, ChevronLeft, MapPin, Calendar, Clock, Trash2, Edit3, Check, X } from 'lucide-react';
 import { TeachingJob, moveToJointPosition, moveToCartesianPosition, setWeaveParams, startWeave, endWeave, startArc, endArc, setWeldingParams, stopRobot, enableRobot, setRobotMode } from '../../../lib';
 import { WEAVING_TYPE_OPTIONS } from '../../UcellSelect';
 import { formatDateTime } from '../../../utils';
@@ -51,14 +51,9 @@ const ParamInput: React.FC<{
 const JobDetail: React.FC<JobDetailProps> = ({
   job,
   isRunning,
-  isPaused,
   currentPointIndex,
   editingPointId,
   pointParamsMap,
-  onStart,
-  onPause,
-  onResume,
-  onStop,
   onBack,
   onEditPoint,
   onUpdatePointParams,
@@ -86,49 +81,8 @@ const JobDetail: React.FC<JobDetailProps> = ({
           <StatusBadge status={job.status} savedPoints={job.saved_points} totalPoints={job.total_points} />
         </div>
         {}
-        <div className="grid grid-cols-3 gap-3">
-          {isPaused ? (
-            <button
-              onClick={onResume}
-              className="py-4 rounded-2xl font-bold text-lg bg-gradient-to-br from-orange-500 to-amber-600 text-white hover:from-orange-400 hover:to-amber-500 transition touch-manipulation flex flex-col items-center justify-center gap-1"
-            >
-              <RotateCcw className="w-6 h-6" />
-              <span>재개</span>
-            </button>
-          ) : isRunning ? (
-            <button
-              onClick={onPause}
-              className="py-4 rounded-2xl font-bold text-lg bg-gradient-to-br from-yellow-500 to-orange-600 text-white hover:from-yellow-400 hover:to-orange-500 transition touch-manipulation flex flex-col items-center justify-center gap-1"
-            >
-              <Pause className="w-6 h-6" />
-              <span>일시정지</span>
-            </button>
-          ) : (
-            <button
-              onClick={onStart}
-              disabled={(job.saved_points || 0) === 0}
-              className={`py-4 rounded-2xl font-bold text-lg transition touch-manipulation flex flex-col items-center justify-center gap-1 ${
-                (job.saved_points || 0) === 0
-                  ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
-                  : 'bg-gradient-to-br from-green-500 to-emerald-600 text-white hover:from-green-400 hover:to-emerald-500'
-              }`}
-            >
-              <Play className="w-6 h-6" />
-              <span>시작</span>
-            </button>
-          )}
-          <button
-            onClick={onStop}
-            disabled={!isRunning && !isPaused}
-            className={`py-4 rounded-2xl font-bold text-lg transition touch-manipulation flex flex-col items-center justify-center gap-1 ${
-              !isRunning && !isPaused
-                ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
-                : 'bg-gradient-to-br from-red-500 to-rose-600 text-white hover:from-red-400 hover:to-rose-500'
-            }`}
-          >
-            <Square className="w-6 h-6" />
-            <span>정지</span>
-          </button>
+        {/* [v1.1.352] 시작/일시정지/재개/정지 버튼 삭제: 이 화면의 실행은 터치센싱·아크 트래킹·크레이터·배치 속도 보정이 없는 옛 방식이라 사용 안 함. 용접은 펜던트·용접부 선택 화면에서. */}
+        <div className="grid grid-cols-1 gap-3">
           <button
             onClick={onBack}
             className="py-4 rounded-2xl font-bold text-lg bg-gray-700 text-gray-300 hover:bg-gray-600 transition touch-manipulation flex flex-col items-center justify-center gap-1"

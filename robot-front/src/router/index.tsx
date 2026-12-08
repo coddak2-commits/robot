@@ -37,7 +37,7 @@ const Router = () => {
             </RequireRole>
           } />
           <Route path="/robot-control" element={
-            <RequireRole roles={['admin', 'operator']}><RobotTest /></RequireRole>
+            <RequireRole roles={['admin']}><RobotTest /></RequireRole>
           } />
           <Route path="/gap/gap-input" element={
             <RequireRole roles={['admin', 'operator']}><GapInputPage /></RequireRole>

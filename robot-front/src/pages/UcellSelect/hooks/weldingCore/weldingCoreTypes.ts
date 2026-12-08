@@ -125,6 +125,9 @@ export interface VerticalMidChange {
   weaveRightStayTime: number | null;
   gapLower: number;
   gapUpper: number;
+  // [v1.1.352] 위 박스 위빙 형태 번호(0~7)·주파수. 없으면 시작 값 그대로
+  weaveType?: number | null;
+  weaveFrequency?: number | null;
 }
 export interface WeldingResult {
   operationType: 'welding' | 'dryrun' | 'simulation';

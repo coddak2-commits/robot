@@ -1,0 +1,13 @@
+v1.1.352: 로봇 제어 admin 전용, 작업 관리 실행 버튼 삭제, 메뉴 용접 파라미터, 펜던트 위빙 형태·주파수 DB 적용
+
+- router/index.tsx: /robot-control RequireRole roles admin, operator -> admin
+- jobs/components/index.tsx: JobDetail 시작/일시정지/재개/정지 버튼 삭제(목록 버튼만), 안 쓰는 아이콘 import 정리
+- main/Main.tsx: 승격 요청 카드 -> 용접 파라미터(/gap/params) 카드, 아이콘 Sliders
+- params/index.tsx: 편집 폼에 weave_type select, weave_left/right_dwell_ms(왼쪽 기준), 목록 위빙 칸에 형태·체류
+- lib/gapApi: WeldingParamCreate.weave_type
+- pendant/index.tsx: gap 조회 결과로 weavingType(weave_enabled 0 -> none, weave_type 코드)·weaveFrequency도 적용, 오른쪽 수평(p10~p12) 체류 좌우 반전, 포인트 weaveParams 없으면 자세별 기본값 위에 적용. 수직 위 박스 비교에 weave_type/weave_freq_hz 추가
+- UcellSelect/index.tsx: 새 작업 P4~P6·P10~P12 기본값 260A/28V/45cpm, weavingType none
+- weldingCoreTypes/weldingExecution: VerticalMidChange.weaveType/weaveFrequency, mid_change weave type/freq 에 반영, 로그에 형태·주파수
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

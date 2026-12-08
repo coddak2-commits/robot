@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Cpu, ClipboardList, Settings, Target, CheckSquare, Gamepad2, Power, HelpCircle } from 'lucide-react';
+import { LayoutDashboard, Cpu, ClipboardList, Settings, Target, Sliders, Gamepad2, Power, HelpCircle } from 'lucide-react';
 import { useLang } from '../../contexts';
 import { getSystemInfo, shutdownPendant, getApiBaseUrl } from '../../lib';
 import { HelpModal } from './HelpModal';
@@ -113,11 +113,12 @@ const Main: React.FC = () => {
       color: 'from-green-500 to-emerald-500',
     },
     {
-      id: 'promotions',
-      label: '승격 요청',
-      eng: 'Promotions',
-      icon: CheckSquare,
-      path: '/gap/promotions',
+      // [v1.1.352] 승격 요청 카드 -> 용접 파라미터(welding_params) 편집 화면
+      id: 'params',
+      label: '용접 파라미터',
+      eng: 'Welding Params',
+      icon: Sliders,
+      path: '/gap/params',
       color: 'from-amber-500 to-yellow-500',
     },
     {
