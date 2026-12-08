@@ -4,6 +4,8 @@ export interface RobotPosition {
   z: number;
   isWelding?: boolean;
   timestamp?: number;
+  // [v1.1.354] 도식 위치(x,y)로 바꾸기 전 실제 TCP (현재 위치 표시 글자용)
+  tcp?: { x: number; y: number; z: number };
 }
 export interface WeldPoint {
   id: string;

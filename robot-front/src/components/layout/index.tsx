@@ -19,7 +19,6 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/robot-control': 'pageRobotControl',
   '/settings': 'pageSettings',
   '/settings/welding': 'pageWeldingSettings',
-  '/settings/robot': 'pageRobotSettings',
   '/robot-test': 'pageRobotTest',
 };
 const Header: React.FC = () => {

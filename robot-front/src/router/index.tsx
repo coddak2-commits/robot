@@ -4,15 +4,12 @@ import Main from '../pages/main/Main';
 import Login from '../pages/login/Login';
 import { CellSelectionCore } from '../pages/UcellSelect';
 import WeldingSetting from '../pages/setting/Welding';
-import RobotSettings from '../pages/robotOption/RobotSettings';
 import Dashboard from '../pages/dashboard/Dashboard';
 import JobManagement from '../pages/jobs/JobManagement';
 import { SystemSettings_SystemSettings as SystemSettings } from '../pages/settings';
 import RobotTest from '../pages/robot-test/RobotTest';
 import { RequireRole } from '../contexts/gapAuth';
 // 갭 시스템 신규 페이지
-import GapLoginPage from '../pages/gap-login';
-import GapInputPage from '../pages/gap-input';
 import ParamsPage from '../pages/params';
 import WireInchingPage from '../pages/wire-inching';
 import PendantPage from '../pages/pendant';
@@ -38,9 +35,6 @@ const Router = () => {
           <Route path="/robot-control" element={
             <RequireRole roles={['admin']}><RobotTest /></RequireRole>
           } />
-          <Route path="/gap/gap-input" element={
-            <RequireRole roles={['admin', 'operator']}><GapInputPage /></RequireRole>
-          } />
           <Route path="/gap/wire-inching" element={
             <RequireRole roles={['admin', 'operator']}><WireInchingPage /></RequireRole>
           } />
@@ -51,12 +45,10 @@ const Router = () => {
           <Route path="/settings/welding" element={
             <RequireRole roles={['admin']}><WeldingSetting /></RequireRole>
           } />
-          <Route path="/settings/robot" element={
-            <RequireRole roles={['admin']}><RobotSettings /></RequireRole>
-          } />
           <Route path="/gap/params" element={
             <RequireRole roles={['admin']}><ParamsPage /></RequireRole>
           } />
+          {/* [v1.1.354] gap 입력 확인(/gap/gap-input)·예전 로봇 설정(/settings/robot)·별도 로그인(/gap/login) 삭제 */}
           {/* [v1.1.353] 승격 요청 화면 삭제. 기본값은 관리자가 /gap/params 에서 직접 고침 */}
         </Route>
         <Route path="pendant" element={
@@ -64,7 +56,6 @@ const Router = () => {
         } />
         <Route path="menu" element={<Main />} />
         <Route path="login" element={<Login />} />
-        <Route path="gap/login" element={<GapLoginPage />} />
         <Route index element={<Login />} />
       </Routes>
     </BrowserRouter>

@@ -1,0 +1,12 @@
+v1.1.354: 안 쓰는 화면 삭제, 용접 중 실제 위치 캔버스 표시(Cell·펜던트)
+
+- router/index.tsx: /gap/gap-input, /settings/robot, /gap/login 경로와 import 삭제
+- components/layout/index.tsx: /settings/robot 제목 매핑 삭제
+- pages/gap-input, pages/gap-login, pages/robotOption 삭제
+- robot_core_all.cpp RobotService::getState: m_mutex 를 못 잡으면 잠금 없이 GetRobotRealTimeState(성공 시 캐시 갱신)
+- usePathVisualization: 첫->끝 직선 비율 매핑 대신 5mm 중심선(파트별) 3D 최근접 구간 투영, 60mm 초과 시 표시 안 함, 경로 변환 증분 캐시
+- unifiedCanvas types RobotPosition.tcp, CurrentPositionLayer 실제 X Y Z 표시
+- pendant/index.tsx: usePathVisualization 연결, 캔버스 pathHistory/currentPosition
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

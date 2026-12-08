@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useMemo } from 'react';
+import { useRef, useMemo } from 'react';
 import { RobotPosition } from '../components/unifiedCanvas/types';
 import { CenterlinePoint } from './useSchematicCalculations';
 
@@ -30,41 +30,37 @@ export interface UsePathVisualizationReturn {
   robotPathHistory: RobotPosition[];
   currentRobotPosition: RobotPosition | undefined;
 }
-const WEAVE_SCALE = 3.0;
-const MAX_WEAVE_OFFSET = 15;
-function findClosestCenterlinePoint(
-  tcpX: number,
-  tcpY: number,
-  tcpZ: number,
-  centerlinePoints: CenterlinePoint[]
-): { point: CenterlinePoint; distance: number; perpOffset: number } | null {
-  if (centerlinePoints.length === 0) return null;
-  let bestPoint = centerlinePoints[0];
-  let bestDist = Infinity;
-  let bestPerpOffset = 0;
-  for (const pt of centerlinePoints) {
-    const dx = tcpX - pt.tcp.x;
-    const dy = tcpY - pt.tcp.y;
-    const dz = tcpZ - pt.tcp.z;
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestPoint = pt;
-      bestPerpOffset = Math.abs(dx) > Math.abs(dy)
-        ? (Math.abs(dx) > Math.abs(dz) ? dx : dz)
-        : (Math.abs(dy) > Math.abs(dz) ? dy : dz);
+// [v1.1.354] 실제 TCP 를 도식(캔버스) 위치로 바꾸는 방식을 바꿨다 (사용자 요청 2026-12-08).
+// 예전: 실행 전체의 첫 위치 -> 마지막 위치를 직선 하나로 보고 비율로 옮겨 그려서, 파트가 여러 개면 어긋났다.
+//   (게다가 코어가 용접 이동 중에는 위치를 새로 못 읽어 구간 끝에서만 점프했다. 1.1.354 코어에서 같이 고침)
+// 지금: 티칭 포인트로 만든 5mm 중심선(파트별, tcp+도식 좌표)에서 3차원으로 가장 가까운 구간에 투영해
+//   그 구간의 도식 위치를 비율로 보간한다. 수직(Z 이동)도 그대로 위아래로 움직인다.
+//   중심선에서 OFF_PATH_MM 보다 멀면(홈·전환 이동 중) 표시하지 않는다. 위빙 흔들림은 그리지 않는다.
+const OFF_PATH_MM = 60;
+interface Projected { x: number; y: number; dist: number }
+function projectToCenterline(px: number, py: number, pz: number, pts: CenterlinePoint[]): Projected | null {
+  let best: Projected | null = null;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    let t = 0;
+    let bx = a.tcp.x, by = a.tcp.y, bz = a.tcp.z;
+    let sx = a.schematic.x, sy = a.schematic.y;
+    if (b && b.partIndex === a.partIndex) {
+      const abx = b.tcp.x - a.tcp.x, aby = b.tcp.y - a.tcp.y, abz = b.tcp.z - a.tcp.z;
+      const len2 = abx * abx + aby * aby + abz * abz;
+      if (len2 > 1e-6) {
+        t = ((px - a.tcp.x) * abx + (py - a.tcp.y) * aby + (pz - a.tcp.z) * abz) / len2;
+        t = Math.max(0, Math.min(1, t));
+      }
+      bx = a.tcp.x + t * abx; by = a.tcp.y + t * aby; bz = a.tcp.z + t * abz;
+      sx = a.schematic.x + t * (b.schematic.x - a.schematic.x);
+      sy = a.schematic.y + t * (b.schematic.y - a.schematic.y);
     }
+    const d = Math.sqrt((px - bx) ** 2 + (py - by) ** 2 + (pz - bz) ** 2);
+    if (!best || d < best.dist) best = { x: sx, y: sy, dist: d };
   }
-  return { point: bestPoint, distance: bestDist, perpOffset: bestPerpOffset };
-}
-interface MoveDirection {
-  firstTcp: { x: number; y: number; z: number };
-  dirX: number; dirY: number; dirZ: number;
-  schemStartX: number; schemStartY: number;
-  schemEndX: number; schemEndY: number;
-  schemDx: number; schemDy: number; schemLen: number;
-  schemPerpX: number; schemPerpY: number;
-  totalTcpDist: number;
+  return best;
 }
 export function usePathVisualization({
   isTracking,
@@ -74,55 +70,27 @@ export function usePathVisualization({
   wsRobotState,
   fiveMMPoints,
 }: UsePathVisualizationProps): UsePathVisualizationReturn {
-  const moveDirRef = useRef<MoveDirection | null>(null);
-  useEffect(() => { if (!isTracking) moveDirRef.current = null; }, [isTracking]);
-  const mapTcpToSchematic = useCallback((tcpX: number, tcpY: number, tcpZ: number, dir: MoveDirection): { x: number; y: number } => {
-    const dx = tcpX - dir.firstTcp.x;
-    const dy = tcpY - dir.firstTcp.y;
-    const dz = tcpZ - dir.firstTcp.z;
-    const proj = dx * dir.dirX + dy * dir.dirY + dz * dir.dirZ;
-    const ratio = Math.max(0, Math.min(1.1, proj / dir.totalTcpDist));
-    const px = dx - proj * dir.dirX;
-    const py = dy - proj * dir.dirY;
-    const pz = dz - proj * dir.dirZ;
-    const perpDist = Math.sqrt(px * px + py * py + pz * pz);
-    const sign = (px * (-dir.dirY) + py * dir.dirX) > 0 ? 1 : -1;
-    const weave = Math.max(-MAX_WEAVE_OFFSET, Math.min(MAX_WEAVE_OFFSET, perpDist * sign * WEAVE_SCALE));
-    return {
-      x: dir.schemStartX + ratio * dir.schemDx + weave * dir.schemPerpX,
-      y: dir.schemStartY + ratio * dir.schemDy + weave * dir.schemPerpY,
-    };
-  }, []);
+  // 늘어나기만 하는 경로 기록은 새로 들어온 점만 변환한다(펜던트 부담 줄이기).
+  const cacheRef = useRef<{ src: PathPoint_usePathVisualization[]; pts: CenterlinePoint[]; firstTs: number; count: number; out: RobotPosition[] } | null>(null);
   const robotPathHistory = useMemo<RobotPosition[]>(() => {
     const pathData = (isTracking || trackingPathHistory.length > 0) ? trackingPathHistory : wsPathHistory;
-    if (pathData.length < 3 || fiveMMPoints.length === 0) return [];
-    const fp = pathData[0];
-    const lp = pathData[pathData.length - 1];
-    const tcpDx = lp.x - fp.x; const tcpDy = lp.y - fp.y; const tcpDz = lp.z - fp.z;
-    const tcpLen = Math.sqrt(tcpDx * tcpDx + tcpDy * tcpDy + tcpDz * tcpDz);
-    if (tcpLen < 3) return [];
-    const fcl = findClosestCenterlinePoint(fp.x, fp.y, fp.z, fiveMMPoints);
-    const lcl = findClosestCenterlinePoint(lp.x, lp.y, lp.z, fiveMMPoints);
-    if (!fcl || !lcl) return [];
-    const sdx = lcl.point.schematic.x - fcl.point.schematic.x;
-    const sdy = lcl.point.schematic.y - fcl.point.schematic.y;
-    const slen = Math.sqrt(sdx * sdx + sdy * sdy);
-    if (slen < 1) return [];
-    const dir: MoveDirection = {
-      firstTcp: { x: fp.x, y: fp.y, z: fp.z },
-      dirX: tcpDx / tcpLen, dirY: tcpDy / tcpLen, dirZ: tcpDz / tcpLen,
-      schemStartX: fcl.point.schematic.x, schemStartY: fcl.point.schematic.y,
-      schemEndX: lcl.point.schematic.x, schemEndY: lcl.point.schematic.y,
-      schemDx: sdx, schemDy: sdy, schemLen: slen,
-      schemPerpX: -sdy / slen, schemPerpY: sdx / slen,
-      totalTcpDist: tcpLen,
-    };
-    moveDirRef.current = dir;
-    return pathData.map(p => {
-      const s = mapTcpToSchematic(p.x, p.y, p.z, dir);
-      return { x: s.x, y: s.y, z: 0, isWelding: p.isWelding ?? true, timestamp: p.timestamp };
-    });
-  }, [isTracking, trackingPathHistory, wsPathHistory, fiveMMPoints, mapTcpToSchematic]);
+    if (pathData.length === 0 || fiveMMPoints.length === 0) {
+      cacheRef.current = null;
+      return [];
+    }
+    const c = cacheRef.current;
+    const reuse = !!c && c.pts === fiveMMPoints && c.firstTs === pathData[0].timestamp && pathData.length >= c.count;
+    const out: RobotPosition[] = reuse && c ? [...c.out] : [];
+    for (let i = reuse && c ? c.count : 0; i < pathData.length; i++) {
+      const p = pathData[i];
+      const pr = projectToCenterline(p.x, p.y, p.z, fiveMMPoints);
+      if (pr && pr.dist <= OFF_PATH_MM) {
+        out.push({ x: pr.x, y: pr.y, z: 0, isWelding: p.isWelding ?? true, timestamp: p.timestamp });
+      }
+    }
+    cacheRef.current = { src: pathData, pts: fiveMMPoints, firstTs: pathData[0].timestamp, count: pathData.length, out };
+    return out;
+  }, [isTracking, trackingPathHistory, wsPathHistory, fiveMMPoints]);
   const currentRobotPosition = useMemo<RobotPosition | undefined>(() => {
     let tcpPos: { x: number; y: number; z: number; isWelding: boolean } | null = null;
     if (isTracking && trackingCurrentPosition) {
@@ -141,15 +109,10 @@ export function usePathVisualization({
       };
     }
     if (!tcpPos || fiveMMPoints.length === 0) return undefined;
-    const dir = moveDirRef.current;
-    if (dir) {
-      const s = mapTcpToSchematic(tcpPos.x, tcpPos.y, tcpPos.z, dir);
-      return { x: s.x, y: s.y, z: 0, isWelding: tcpPos.isWelding };
-    }
-    const cl = findClosestCenterlinePoint(tcpPos.x, tcpPos.y, tcpPos.z, fiveMMPoints);
-    if (cl) return { x: cl.point.schematic.x, y: cl.point.schematic.y, z: 0, isWelding: tcpPos.isWelding };
-    return undefined;
-  }, [isTracking, trackingCurrentPosition, trackingPathHistory, wsPathHistory, wsRobotState, fiveMMPoints]);
+    const pr = projectToCenterline(tcpPos.x, tcpPos.y, tcpPos.z, fiveMMPoints);
+    if (!pr || pr.dist > OFF_PATH_MM) return undefined;
+    return { x: pr.x, y: pr.y, z: 0, isWelding: tcpPos.isWelding, tcp: { x: tcpPos.x, y: tcpPos.y, z: tcpPos.z } };
+  }, [isTracking, trackingCurrentPosition, wsRobotState, fiveMMPoints]);
   return {
     robotPathHistory,
     currentRobotPosition,

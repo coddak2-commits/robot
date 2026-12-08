@@ -607,6 +607,14 @@ ROBOT_STATE_PKG RobotService::getState() {
         if (lock.owns_lock() && m_connected) {
             m_robot.GetRobotRealTimeState(&state);
             gotFreshState = true;
+        } else if (!lock.owns_lock() && m_connected) {
+            // [v1.1.354] 블로킹 이동(용접 MoveL 등)이 m_mutex 를 쥔 동안에도 실제 위치를 읽는다
+            // (사용자 요청 2026-12-08: 용접 중 화면 위치가 구간 끝에서만 바뀜). GetRobotRealTimeState 는
+            // SDK 내부 상태 버퍼를 복사만 해서(TrackLog 1.1.326, MidChange 감시 1.1.348 과 같은 방식)
+            // 이동 명령을 막지 않는다. 실패하면 예전처럼 마지막 캐시값을 쓴다.
+            if (m_robot.GetRobotRealTimeState(&state) == 0) {
+                gotFreshState = true;
+            }
         }
     }
     if (!gotFreshState) {
@@ -7392,7 +7400,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.353"
+#define APP_VERSION_STRING "1.1.354"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>

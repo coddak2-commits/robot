@@ -35,17 +35,19 @@ const CurrentPositionLayer: React.FC<{
         stroke="white"
         strokeWidth={2}
       />
-      {}
-      <text
-        x={transformed.x + 15}
-        y={transformed.y - 10}
-        fill="white"
-        fontSize="10"
-        fontFamily="monospace"
-        opacity={0.9}
-      >
-        ({position.x.toFixed(1)}, {position.y.toFixed(1)})
-      </text>
+      {/* [v1.1.354] 도식 좌표 대신 실제 TCP 를 보여 준다. 없으면 글자 없음 */}
+      {position.tcp && (
+        <text
+          x={transformed.x + 15}
+          y={transformed.y - 10}
+          fill="white"
+          fontSize="10"
+          fontFamily="monospace"
+          opacity={0.9}
+        >
+          X {position.tcp.x.toFixed(0)} Y {position.tcp.y.toFixed(0)} Z {position.tcp.z.toFixed(0)}
+        </text>
+      )}
     </g>
   );
 });

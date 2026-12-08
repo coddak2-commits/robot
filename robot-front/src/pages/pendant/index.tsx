@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useTeachingPoints, useRobotControl, useSchematicCalculations, useJobManagement, useWeldingOperations, usePathTracking, useWeldingHandlers, useTouchOffsetRestore } from '../UcellSelect/hooks';
+import { useTeachingPoints, useRobotControl, useSchematicCalculations, useJobManagement, useWeldingOperations, usePathTracking, usePathVisualization, useWeldingHandlers, useTouchOffsetRestore } from '../UcellSelect/hooks';
 import { UnifiedWorkspaceCanvas, UCellConfig } from '../UcellSelect/components';
 import { paramApi, Posture, deviationApi } from '../../lib/gapApi';
 import { pulseWireFeed, stopAllWireFeed, wireFeedDurationMs, WIRE_STOP_FAILED_MESSAGE, getTeachingJobs } from '../../lib';
@@ -314,6 +314,9 @@ const PendantInner: React.FC = () => {
     }
   };
   const {
+    pathHistory: trackingPathHistory,
+    currentPosition: trackingCurrentPosition,
+    isTracking,
     startTracking,
     stopTracking,
     clearPath: clearTrackingPath,
@@ -423,10 +426,19 @@ const PendantInner: React.FC = () => {
     moveToPoint(homePoint, { overrideSpeed: 50 });
   };
 
-  const { getSchematicPosition } = useSchematicCalculations({
+  const { getSchematicPosition, fiveMMPoints } = useSchematicCalculations({
     selectedWidth: CELL_CONFIG.width,
     selectedHeight: CELL_CONFIG.height,
     teachingPoints,
+  });
+  // [v1.1.354] 터치센싱·용접 중 로봇 위치를 캔버스에 표시 (Cell 화면과 같은 방식, 사용자 요청 2026-12-08)
+  const { robotPathHistory, currentRobotPosition } = usePathVisualization({
+    isTracking,
+    trackingPathHistory,
+    trackingCurrentPosition,
+    wsPathHistory: [],
+    wsRobotState: null,
+    fiveMMPoints,
   });
 
   useEffect(() => {
@@ -730,6 +742,8 @@ const PendantInner: React.FC = () => {
           animated
           currentPointId={isWelding && currentPointIndex >= 0 ? weldPoints[currentPointIndex]?.id ?? null : null}
           showDimensions={false}
+          pathHistory={robotPathHistory}
+          currentPosition={isTracking ? currentRobotPosition : undefined}
         />
 
         {/* 세그먼트별 갭 입력 오버레이 */}
