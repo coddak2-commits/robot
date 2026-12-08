@@ -1,0 +1,6 @@
+v1.1.355: 용접부 선택 왼쪽 메뉴 로봇 설정 버튼 삭제
+
+- UcellSelect/components/LeftSidebar.tsx: /settings/robot 버튼과 Settings 아이콘 import 삭제 (1.1.354 에서 경로 삭제)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

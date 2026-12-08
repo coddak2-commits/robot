@@ -1,4 +1,4 @@
-import { Target, Shield, Settings, Wrench } from 'lucide-react';
+import { Target, Shield, Wrench } from 'lucide-react';
 
 export interface LeftSidebarProps {
   selectedType: 'normal' | 'collar_plate' | null;
@@ -34,9 +34,7 @@ export function LeftSidebar({ selectedType, onTypeSelect, onNavigate, onAdminCli
       <button onClick={() => onNavigate('/settings/welding')} className="p-2 rounded-xl border-2 bg-gray-700/50 border-gray-600 text-gray-300 hover:border-gray-500 hover:bg-gray-700 transition touch-manipulation flex flex-col items-center justify-center gap-1">
         <Wrench className="w-4 h-4" /><span className="text-xs font-medium"><span className="sb-full">용접 설정</span><span className="sb-short">용접</span></span>
       </button>
-      <button onClick={() => onNavigate('/settings/robot')} className="p-2 rounded-xl border-2 bg-gray-700/50 border-gray-600 text-gray-300 hover:border-gray-500 hover:bg-gray-700 transition touch-manipulation flex flex-col items-center justify-center gap-1">
-        <Settings className="w-4 h-4" /><span className="text-xs font-medium"><span className="sb-full">로봇 설정</span><span className="sb-short">로봇</span></span>
-      </button>
+      {/* [v1.1.355] '로봇 설정'(/settings/robot) 버튼 삭제 - 그 화면은 1.1.354 에서 삭제됨. 로봇 동작은 메뉴의 '로봇 제어' */}
       <button onClick={onAdminClick} className="p-2 rounded-xl border-2 bg-gray-700/50 border-gray-600 text-gray-300 hover:border-gray-500 hover:bg-gray-700 transition touch-manipulation flex flex-col items-center justify-center gap-1">
         <Shield className="w-4 h-4" /><span className="text-xs font-medium">관리자</span>
       </button>
