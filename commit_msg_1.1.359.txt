@@ -1,0 +1,6 @@
+v1.1.359: 용접 파라미터 완료 알림에 다른 기기 안내 추가
+
+- params/index.tsx: OTHER_DEVICE_NOTE 를 수정/등록/비활성/복원 성공 알림에 붙임
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

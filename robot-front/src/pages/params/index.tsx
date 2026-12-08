@@ -5,6 +5,8 @@ import { useAlert } from '../../contexts';
 import { WEAVING_TYPE_OPTIONS } from '../UcellSelect';
 // [v1.1.352] 위빙 형태 번호(weave_type) -> 이름. 펜던트가 용접 시작 때 이 번호로 위빙 형태를 정한다.
 const weaveTypeLabel = (code: number) => WEAVING_TYPE_OPTIONS.find(o => o.code >= 0 && o.code === Number(code))?.label ?? `번호 ${code}`;
+// [v1.1.359] 노트북·펜던트 A·B DB 는 서로 따로라 이 화면에서 바꾼 값은 지금 기기에만 들어간다 (사용자 요청 2026-12-08)
+const OTHER_DEVICE_NOTE = ' - 이 기기에만 저장됐습니다. 다른 기기도 같은 값으로 바꾸세요.';
 
 const THICKNESS_OPTIONS = [18, 20, 22, 23];
 const GAP_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
@@ -34,7 +36,7 @@ const ParamsInner: React.FC = () => {
     if (!reason) return;
     try {
       await paramApi.deactivate(p.id, reason);
-      showAlert('비활성 처리 완료', { type: 'success' });
+      showAlert('비활성 처리 완료' + OTHER_DEVICE_NOTE, { type: 'success' });
       load();
     } catch (e: any) {
       showAlert(`실패: ${e.response?.data?.detail || e.message}`, { type: 'error' });
@@ -45,7 +47,7 @@ const ParamsInner: React.FC = () => {
     if (!window.confirm(`복원하시겠습니까?`)) return;
     try {
       await paramApi.restore(p.id);
-      showAlert('복원 완료', { type: 'success' });
+      showAlert('복원 완료' + OTHER_DEVICE_NOTE, { type: 'success' });
       load();
     } catch (e: any) {
       showAlert(`실패: ${e.response?.data?.detail || e.message}`, { type: 'error' });
@@ -179,7 +181,7 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
       } else {
         await paramApi.create(form);
       }
-      showAlert(param ? '수정 완료' : '등록 완료', { type: 'success' });
+      showAlert((param ? '수정 완료' : '등록 완료') + OTHER_DEVICE_NOTE, { type: 'success' });
       onSaved();
     } catch (e: any) {
       showAlert(`저장 실패: ${e.response?.data?.detail || e.message}`, { type: 'error' });
