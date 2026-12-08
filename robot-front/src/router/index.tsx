@@ -14,7 +14,6 @@ import { RequireRole } from '../contexts/gapAuth';
 import GapLoginPage from '../pages/gap-login';
 import GapInputPage from '../pages/gap-input';
 import ParamsPage from '../pages/params';
-import PromotionsPage from '../pages/promotions';
 import WireInchingPage from '../pages/wire-inching';
 import PendantPage from '../pages/pendant';
 
@@ -58,9 +57,7 @@ const Router = () => {
           <Route path="/gap/params" element={
             <RequireRole roles={['admin']}><ParamsPage /></RequireRole>
           } />
-          <Route path="/gap/promotions" element={
-            <RequireRole roles={['admin']}><PromotionsPage /></RequireRole>
-          } />
+          {/* [v1.1.353] 승격 요청 화면 삭제. 기본값은 관리자가 /gap/params 에서 직접 고침 */}
         </Route>
         <Route path="pendant" element={
           <RequireRole roles={['admin', 'operator']}><PendantPage /></RequireRole>

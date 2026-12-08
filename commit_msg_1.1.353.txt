@@ -1,0 +1,8 @@
+v1.1.353: 메인 메뉴 권한별 카드 숨김, 승격 요청 화면 삭제
+
+- main/Main.tsx: MenuItem.roles, useGapAuth role 로 카드 필터(역할 못 읽으면 모두 표시). pendant/cell-selection/jobs admin+operator, robot-control/params/settings admin
+- router/index.tsx: /gap/promotions 경로와 PromotionsPage import 삭제
+- pages/promotions/index.tsx 삭제
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

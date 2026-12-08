@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Cpu, ClipboardList, Settings, Target, Sliders, Gamepad2, Power, HelpCircle } from 'lucide-react';
 import { useLang } from '../../contexts';
+import { useGapAuth } from '../../contexts/gapAuth';
+import type { UserRole } from '../../lib/gapApi';
 import { getSystemInfo, shutdownPendant, getApiBaseUrl } from '../../lib';
 import { HelpModal } from './HelpModal';
 interface MenuItem {
@@ -12,6 +14,8 @@ interface MenuItem {
   path: string;
   color: string;
   onClick?: () => void;
+  // [v1.1.353] 이 카드를 보여 줄 역할. 없으면 모두. 라우터 RequireRole 과 같게 맞출 것
+  roles?: UserRole[];
 }
 // [v1.1.273] 펜던트 프로그램 종료 단계
 // confirm: 확인창 / stopping: 요청 후 코어가 멈추길 기다림 / done: 전원 꺼도 됨 / error: 실패 안내
@@ -33,6 +37,7 @@ const isCoreAlive = async (): Promise<boolean> => {
 const Main: React.FC = () => {
   const navigate = useNavigate();
   const { lang, t } = useLang();
+  const { role } = useGapAuth();
   // [v1.1.273] 코어가 리눅스(정품 펜던트)일 때만 '프로그램 종료' 카드를 보인다.
   const [isPendant, setIsPendant] = useState(false);
   const [shutdownPhase, setShutdownPhase] = useState<ShutdownPhase>('idle');
@@ -79,6 +84,7 @@ const Main: React.FC = () => {
       icon: Gamepad2,
       path: '/pendant',
       color: 'from-sky-500 to-indigo-500',
+      roles: ['admin', 'operator'],
     },
     {
       id: 'cell-selection',
@@ -87,6 +93,7 @@ const Main: React.FC = () => {
       icon: Target,
       path: '/cell-selection',
       color: 'from-orange-500 to-red-500',
+      roles: ['admin', 'operator'],
     },
     {
       id: 'dashboard',
@@ -103,6 +110,7 @@ const Main: React.FC = () => {
       icon: ClipboardList,
       path: '/jobs',
       color: 'from-purple-500 to-pink-500',
+      roles: ['admin', 'operator'],
     },
     {
       id: 'robot-control',
@@ -111,6 +119,7 @@ const Main: React.FC = () => {
       icon: Cpu,
       path: '/robot-control',
       color: 'from-green-500 to-emerald-500',
+      roles: ['admin'],
     },
     {
       // [v1.1.352] 승격 요청 카드 -> 용접 파라미터(welding_params) 편집 화면
@@ -120,6 +129,7 @@ const Main: React.FC = () => {
       icon: Sliders,
       path: '/gap/params',
       color: 'from-amber-500 to-yellow-500',
+      roles: ['admin'],
     },
     {
       id: 'settings',
@@ -128,6 +138,7 @@ const Main: React.FC = () => {
       icon: Settings,
       path: '/settings',
       color: 'from-gray-500 to-slate-500',
+      roles: ['admin'],
     },
     ...(isPendant
       ? [{
@@ -159,7 +170,8 @@ const Main: React.FC = () => {
       </div>
       {}
       <div className="mn-grid grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6 max-w-5xl mx-auto">
-        {mainItems.map(item => {
+        {/* [v1.1.353] 권한 없는 카드는 숨김(사용자 요청 2026-12-08). 역할을 아직 못 읽었으면 모두 보임 */}
+        {mainItems.filter(item => !item.roles || !role || item.roles.includes(role)).map(item => {
           const IconComponent = item.icon;
           return (
             <button
