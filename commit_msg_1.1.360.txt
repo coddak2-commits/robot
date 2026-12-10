@@ -1,0 +1,7 @@
+v1.1.360: 터치 보정값 되살리기 취소 기록, 버전 올림
+
+- installer.iss, robot_core_all.cpp: 버전 1.1.360
+- (e63a07d) touchOffsetStore.ts markTouchOffsetsDeclined, useTouchOffsetRestore.ts declined 이면 묻지 않음
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
