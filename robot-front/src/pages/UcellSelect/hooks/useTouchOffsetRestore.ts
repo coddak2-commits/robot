@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { TeachingPoint } from '..';
 import { createLogger } from '../../../lib';
-import { loadSavedTouchOffsets, adoptSavedTouchOffsets } from '../../../lib/touchOffsetStore';
+import { loadSavedTouchOffsets, adoptSavedTouchOffsets, markTouchOffsetsDeclined } from '../../../lib/touchOffsetStore';
 
 const log = createLogger('useTouchOffsetRestore');
 
@@ -39,7 +39,7 @@ export function useTouchOffsetRestore(
     if (pointsRef.current.some(p => p.touchOffset)) return;
     (async () => {
       const saved = await loadSavedTouchOffsets();
-      if (!mountedRef.current || !saved || saved.job_id !== currentJobId) return;
+      if (!mountedRef.current || !saved || saved.job_id !== currentJobId || saved.declined) return;
       const points = pointsRef.current;
       if (points.some(p => p.touchOffset)) return;
       const entries = Object.entries(saved.offsets).filter(([id]) => points.some(p => p.id === id && p.isSaved));
@@ -53,6 +53,7 @@ export function useTouchOffsetRestore(
       );
       if (!ok) {
         log.info('restore.declined', '저장된 터치 보정값 사용 안 함', { jobId: currentJobId });
+        void markTouchOffsetsDeclined(saved);
         return;
       }
       entries.forEach(([id, o]) => updateRef.current(id, o));

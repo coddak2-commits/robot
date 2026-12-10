@@ -15,6 +15,8 @@ export interface SavedTouchOffsets {
   measured_at: string;
   offsets: Record<string, { dx: number; dy: number; dz: number }>;
   completed: boolean;
+  // [v1.1.360] 되살리기 확인창에서 '취소'한 보정값. 다음 터치센싱 저장 전까지 다시 묻지 않는다.
+  declined?: boolean;
 }
 
 let cache: SavedTouchOffsets | null = null;
@@ -75,6 +77,16 @@ export async function saveTouchOffsets(
     log.info('save', `터치 보정값 저장 (${results.length}개, 작업 ${jobName ?? jobId ?? '-'})`);
   } catch (e) {
     log.warn('save.failed', '터치 보정값 저장 실패', { error: String(e) });
+  }
+}
+
+// [v1.1.360] 되살리기 확인창 '취소' 기록. 새 터치센싱 결과가 저장되면 declined 없이 새로 써져 다시 묻는다.
+export async function markTouchOffsetsDeclined(saved: SavedTouchOffsets): Promise<void> {
+  try {
+    await api.put(STATE_URL, { ...saved, declined: true });
+    log.info('declined', '저장된 터치 보정값 취소 기록 (다음 터치센싱 전까지 묻지 않음)');
+  } catch (e) {
+    log.warn('declined.failed', '취소 기록 저장 실패', { error: String(e) });
   }
 }
 
