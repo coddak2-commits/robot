@@ -34,23 +34,21 @@ const STEP_OPTIONS = [1.0, 5.0, 25.0]; // v1.1.178: 와이어 조정 화면(/gap
 // [v1.1.237] 모서리는 P3->P4, P9->P10(위->아래)로 돈다. 라벨만 방향에 맞췄다.
 // 갭은 그대로 P4/P10 에 저장한다. 모서리 파트의 조건 포인트가 P4/P10 이다.
 const SEGMENTS: { key: string; startId: string; endId: string; label: string; offsetX?: number; offsetY?: number }[] = [
-  { key: 'p1-p2', startId: 'p1', endId: 'p2', label: '1-2', offsetX: -25 },
-  { key: 'p2-p3', startId: 'p2', endId: 'p3', label: '2-3', offsetX: -25 },
+  // [v1.1.362] 수직은 박스 한 칸 (위/아래 따로 넣던 1.1.348 기능 뺌). 값은 P2/P8 에 저장(종전 아래 박스 자리), 박스는 P2/P8 옆.
+  { key: 'p1-p3', startId: 'p2', endId: 'p2', label: '1-3', offsetX: -25 },
   { key: 'p4-p3', startId: 'p4', endId: 'p3', label: '3-4', offsetX: -70 },
   { key: 'p5-p6', startId: 'p5', endId: 'p6', label: '5-6', offsetY: 85 },
-  { key: 'p7-p8', startId: 'p7', endId: 'p8', label: '7-8', offsetX: 25 },
-  { key: 'p8-p9', startId: 'p8', endId: 'p9', label: '8-9', offsetX: 25 },
+  { key: 'p7-p9', startId: 'p8', endId: 'p8', label: '7-9', offsetX: 25 },
   { key: 'p10-p9', startId: 'p10', endId: 'p9', label: '9-10', offsetX: 70 },
   { key: 'p11-p12', startId: 'p11', endId: 'p12', label: '11-12', offsetY: 85 },
 ];
 
 // [v1.1.243] 4파트(227 이전) 구성의 세그먼트. 수평은 시작점(P4/P10)에 갭을 저장한다.
 const SEGMENTS_4PART: typeof SEGMENTS = [
-  { key: 'p1-p2', startId: 'p1', endId: 'p2', label: '1-2', offsetX: -25 },
-  { key: 'p2-p3', startId: 'p2', endId: 'p3', label: '2-3', offsetX: -25 },
+  // [v1.1.362] 수직은 박스 한 칸 (위/아래 따로 넣던 1.1.348 기능 뺌). 값은 P2/P8 에 저장(종전 아래 박스 자리), 박스는 P2/P8 옆.
+  { key: 'p1-p3', startId: 'p2', endId: 'p2', label: '1-3', offsetX: -25 },
   { key: 'p4-p6', startId: 'p4', endId: 'p6', label: '4-6', offsetY: 85 },
-  { key: 'p7-p8', startId: 'p7', endId: 'p8', label: '7-8', offsetX: 25 },
-  { key: 'p8-p9', startId: 'p8', endId: 'p9', label: '8-9', offsetX: 25 },
+  { key: 'p7-p9', startId: 'p8', endId: 'p8', label: '7-9', offsetX: 25 },
   { key: 'p10-p12', startId: 'p10', endId: 'p12', label: '10-12', offsetY: 85 },
 ];
 const getSegments = () => (hasCornerParts() ? SEGMENTS : SEGMENTS_4PART);
@@ -77,19 +75,19 @@ const PART_CHECKBOXES: { partIdx: number; refPoint: string; offsetX?: number; of
 // P4/P10 에서 읽고(getPartConditionPointId), P3/P9 는 수직 조건 그대로다.
 const PART_GAP_MAP: { points: string[]; gapPoints: string[] }[] = [
   { points: ['p5', 'p6'], gapPoints: ['p5'] },             // 수평 좌 - 세그먼트 p5-p6
-  { points: ['p3', 'p2', 'p1'], gapPoints: ['p1', 'p2'] }, // 수직 좌 - 세그먼트 p1-p2, p2-p3 평균
+  { points: ['p3', 'p2', 'p1'], gapPoints: ['p2'] },       // 수직 좌 - 박스 1-3 (P2 저장, v1.1.362)
   { points: ['p4'], gapPoints: ['p4'] },                   // 모서리 좌 - 세그먼트 p4-p3
   { points: ['p11', 'p12'], gapPoints: ['p11'] },          // 수평 우 - 세그먼트 p11-p12
-  { points: ['p9', 'p8', 'p7'], gapPoints: ['p7', 'p8'] }, // 수직 우 - 세그먼트 p7-p8, p8-p9 평균
+  { points: ['p9', 'p8', 'p7'], gapPoints: ['p8'] },       // 수직 우 - 박스 7-9 (P8 저장, v1.1.362)
   { points: ['p10'], gapPoints: ['p10'] },                 // 모서리 우 - 세그먼트 p10-p9
 ];
 
 // [v1.1.243] 4파트(227 이전) 구성. 수평 대표 갭은 시작점 P4/P10.
 const PART_GAP_MAP_4PART: typeof PART_GAP_MAP = [
   { points: ['p4', 'p5', 'p6'], gapPoints: ['p4'] },        // 수평 좌 - 세그먼트 p4-p6
-  { points: ['p3', 'p2', 'p1'], gapPoints: ['p1', 'p2'] }, // 수직 좌 - 세그먼트 p1-p2, p2-p3 평균
+  { points: ['p3', 'p2', 'p1'], gapPoints: ['p2'] },       // 수직 좌 - 박스 1-3 (P2 저장, v1.1.362)
   { points: ['p10', 'p11', 'p12'], gapPoints: ['p10'] },   // 수평 우 - 세그먼트 p10-p12
-  { points: ['p9', 'p8', 'p7'], gapPoints: ['p7', 'p8'] }, // 수직 우 - 세그먼트 p7-p8, p8-p9 평균
+  { points: ['p9', 'p8', 'p7'], gapPoints: ['p8'] },       // 수직 우 - 박스 7-9 (P8 저장, v1.1.362)
 ];
 const getPartGapMap = () => (hasCornerParts() ? PART_GAP_MAP : PART_GAP_MAP_4PART);
 
@@ -568,27 +566,22 @@ const PendantInner: React.FC = () => {
       }
       // 파트별 gap → 파라미터 조회
       const partGapMap = getPartGapMap();
-      // [v1.1.348] 수직(gap 박스 2칸)은 평균 대신 아래 박스(2-3 / 8-9) gap 으로 시작 조건을 찾고,
-      // 위 박스(1-2 / 7-8)가 다르면 따로 찾아 가운데점(P2/P8) 높이에서 전류·전압·위빙을 바꾼다.
-      // gapPoints 는 [위 박스 포인트(p1/p7), 아래 박스 포인트(p2/p8)]. 두 박스가 같으면 종전과 같다.
+      // [v1.1.362] 1.1.348 수직 위/아래 박스 따로 조회(중간 조건 변경)는 뺐다 (사용자 결정 2026-12-11).
+      // 파트마다 gap 박스 하나(수직 P2/P8, 수평 P4/P10 등)로 한 번 조회해서 끝까지 같은 값.
       const lookups = await Promise.all(partGapMap.map(async pg => {
         const gaps = pg.gapPoints.map(id => teachingPoints.find(x => x.id === id)?.gap ?? 0);
-        const split = gaps.length === 2 && getPosture(pg.gapPoints[0]) === 'vertical';
-        const gap = split ? gaps[1] : gaps.reduce((a, b) => a + b, 0) / gaps.length;
-        const upperGap = split && gaps[0] !== gaps[1] ? gaps[0] : null;
-        const lookupGap = (g: number) => paramApi.lookup({
-          posture: getPosture(pg.gapPoints[0]),
-          gap: g,
-          thickness,
-          material: 'SS400',
-          joint: 'fillet',
-        });
+        const gap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
         try {
-          const res = await lookupGap(gap);
-          const upperRes = upperGap !== null ? await lookupGap(upperGap) : null;
-          return { pg, res, gap, upperGap, upperRes };
+          const res = await paramApi.lookup({
+            posture: getPosture(pg.gapPoints[0]),
+            gap,
+            thickness,
+            material: 'SS400',
+            joint: 'fillet',
+          });
+          return { pg, res, gap };
         } catch (e: any) {
-          return { pg, res: null, gap, upperGap, upperRes: null, err: e };
+          return { pg, res: null, gap, err: e };
         }
       }));
 
@@ -659,34 +652,7 @@ const PendantInner: React.FC = () => {
         }
       });
 
-      // [v1.1.348] 위 박스 조건이 시작 조건과 다르면 가운데점 높이에서 바꾼다 (key = 수직 파트 첫 포인트 p3/p9)
-      const verticalMidChange: Record<string, {
-        current: number; voltage: number; weaveRange: number | null;
-        weaveLeftStayTime: number | null; weaveRightStayTime: number | null; gapLower: number; gapUpper: number;
-        weaveType: number | null; weaveFrequency: number | null;
-      }> = {};
-      lookups.forEach(l => {
-        if (l.upperGap === null || !l.res?.param || !l.upperRes?.param) return;
-        const lo = l.res.param;
-        const up = l.upperRes.param;
-        const fin = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null);
-        const keys = ['current_a', 'voltage_v', 'weave_range_mm', 'weave_left_dwell_ms', 'weave_right_dwell_ms', 'weave_type', 'weave_freq_hz'] as const;
-        if (keys.every(k => fin(lo[k]) === fin(up[k]))) return;
-        verticalMidChange[l.pg.points[0]] = {
-          current: Number(up.current_a),
-          voltage: Number(up.voltage_v),
-          weaveRange: fin(up.weave_range_mm),
-          weaveLeftStayTime: fin(up.weave_left_dwell_ms),
-          weaveRightStayTime: fin(up.weave_right_dwell_ms),
-          gapLower: l.gap,
-          gapUpper: l.upperGap,
-          // [v1.1.352] 위 박스의 위빙 형태·주파수 (위빙 사용이 꺼진 행이면 null -> 시작 값 그대로)
-          weaveType: up.weave_enabled === true || Number(up.weave_enabled) === 1 ? fin(up.weave_type) : null,
-          weaveFrequency: fin(up.weave_freq_hz),
-        };
-      });
-
-      const missing = lookups.filter(l => !l.res?.param || (l.upperGap !== null && !l.upperRes?.param));
+      const missing = lookups.filter(l => !l.res?.param);
       if (missing.length) {
         showAlert(`파라미터 조회 실패: ${missing.length}개 파트 (gap 없음/미매칭)`, { type: 'warning' });
       }
@@ -705,7 +671,6 @@ const PendantInner: React.FC = () => {
           isDryRun: dryRun,
           twoPassHorizontal: twoPass,
           twoPassSettings,
-          ...(Object.keys(verticalMidChange).length ? { verticalMidChange } : {}),
         });
       } finally {
         stopTracking();

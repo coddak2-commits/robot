@@ -1,0 +1,10 @@
+v1.1.362: 수직 중간 조건 변경 제거, 수직 gap 박스 한 칸
+
+- pendant/index.tsx: 수직 세그먼트 1-3(P2 저장)·7-9(P8 저장) 한 칸, PART_GAP_MAP 수직 gapPoints [p2]/[p8], 위 박스 조회·verticalMidChange 제거
+- weldingExecution.ts: midChange·midCraterById 제거(1.1.348 은 조건 포인트 이름 p2/p8 vs p3/p9 불일치로 실제로 한 번도 적용되지 않았음)
+- weldingCoreTypes.ts: verticalMidChange·VerticalMidChange 제거
+- 코어 batch-move 의 mid_change 처리는 그대로 둠(보내는 쪽이 없어 쓰이지 않음)
+- 버전 1.1.362
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
