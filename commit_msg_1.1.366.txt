@@ -1,0 +1,8 @@
+v1.1.366: 도움말 갱신
+
+- HelpModal.tsx: 1번 용접 순서에 터치 보정값 확인창·와이어 25mm 추가, gap 은 용접 시작 때 적용으로 정정, 수직 gap 한 칸 안내
+- 3번 수평 2패스(조건 창, 저장 안 됨, 2패스만) 추가, 이후 번호 한 칸씩
+- 버전 1.1.366
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6
