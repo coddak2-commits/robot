@@ -921,12 +921,15 @@ export async function executeWelding(
       if (isSamePart) weldPathDistance += dist;
       const segmentCpm = weldingPoints[i + 1].moveSpeed || 50;
       const toPoint = weldingPoints[i + 1];
+      // [v1.1.364] 생산 요약(이음 길이·2패스 길이)용 패스 구분. 2패스 포인트는 id 가 1패스와 같아 파트 이름으로 가린다.
+      const segPartName = executableParts[partBoundaryInfo.pointPartIndices[i + 1]]?.name ?? '';
       segments.push({
         from: weldingPoints[i].id,
         to: toPoint.id,
         distance_mm: dist,
         cpm: segmentCpm,
         is_transition: !isSamePart,
+        ...(isSamePart ? { pass: segPartName.endsWith(' 2패스') ? 2 : 1 } : {}),
         expected_sec: isSamePart ? ((dist * 6) / segmentCpm) * CPM_CORRECTION_FACTOR : 0,
         gap: toPoint.gap,
         weld_voltage: toPoint.weldVoltage,

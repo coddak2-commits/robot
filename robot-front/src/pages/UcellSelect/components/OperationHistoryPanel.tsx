@@ -78,6 +78,45 @@ function buildCsv(logs: WeldingLogData[]): string {
   });
   return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
 }
+// [v1.1.364] 생산 요약 CSV. 용접 1회(로그) = 한 줄.
+// 이음 길이 = 끝까지 간 1패스(수평 1패스·수직) 구간 합. 2패스·전환 이동은 빼서 같은 U셀이면 같은 값.
+// 패스 길이 = 끝까지 간 용접 구간 전체(1패스 + 2패스). 아크 시간 = 그 구간들의 이동 시간 합
+// (아크 켜기·끄기·크레이터 대기는 빠짐). 가동률 = 아크 시간 / 전체 시간.
+// 1.1.363 이전 로그는 구간에 패스 구분이 없어 패스 수·이음 길이를 비워 둔다.
+const SUMMARY_HEADER = [
+  '로그ID', '시작', '종료', '작업명', '작업유형', '결과',
+  '패스 수', '이음 길이(mm)', '패스 길이(mm)', '아크 시간(초)', '전체 시간(초)', '가동률(%)',
+];
+function buildSummaryCsv(logs: WeldingLogData[]): string {
+  const rows: string[][] = [SUMMARY_HEADER];
+  logs.forEach(log => {
+    const segs = (log.segments ?? []).filter(s => s && !s.is_transition);
+    const done = segs.filter(s => typeof s.actual_sec === 'number' && s.actual_sec > 0);
+    const hasPassInfo = segs.some(s => typeof s.pass === 'number');
+    const sum = (arr: typeof segs, key: 'distance_mm' | 'actual_sec') =>
+      arr.reduce((acc, s) => acc + (Number(s[key]) || 0), 0);
+    const jointMm = sum(done.filter(s => s.pass === 1), 'distance_mm');
+    const passMm = sum(done, 'distance_mm');
+    const arcSec = sum(done, 'actual_sec');
+    const totalSec = Number(log.actual_duration_sec) || 0;
+    const passCount = done.some(s => s.pass === 2) ? 2 : done.length > 0 ? 1 : 0;
+    rows.push([
+      String(log.id ?? ''),
+      log.started_at ?? '',
+      log.completed_at ?? '',
+      log.job_name ?? '',
+      OPERATION_LABEL[log.operation_type] ?? log.operation_type,
+      RESULT_LABEL[log.result_status] ?? log.result_status,
+      hasPassInfo && passCount > 0 ? String(passCount) : '',
+      hasPassInfo ? num(jointMm, 1) : '',
+      num(passMm, 1),
+      num(arcSec, 1),
+      num(totalSec, 1),
+      totalSec > 0 ? num((arcSec / totalSec) * 100, 1) : '',
+    ]);
+  });
+  return '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+}
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
@@ -149,7 +188,7 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
       .then(info => setIsPendant(info?.platform === 'Linux'))
       .catch(() => setIsPendant(false));
   }, []);
-  const handleExport = async () => {
+  const handleExport = async (kind: 'points' | 'summary' = 'points') => {
     if (!exportFrom || !exportTo || exportFrom > exportTo) {
       showAlert('기간을 확인해 주세요. (시작일이 종료일보다 늦습니다)', { type: 'warning' });
       return;
@@ -166,8 +205,9 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
         showAlert(`${exportFrom} ~ ${exportTo} 기간에 작업 내역이 없습니다.`, { type: 'warning' });
         return;
       }
-      const csv = buildCsv(all);
-      const name = `작업내역_${exportFrom.replace(/-/g, '')}-${exportTo.replace(/-/g, '')}.csv`;
+      const csv = kind === 'summary' ? buildSummaryCsv(all) : buildCsv(all);
+      const prefix = kind === 'summary' ? '생산요약' : '작업내역';
+      const name = `${prefix}_${exportFrom.replace(/-/g, '')}-${exportTo.replace(/-/g, '')}.csv`;
       if (isPendant) {
         const r = await saveFileToPendantUsb(name, csv);
         if (r?.status_code === 200) {
@@ -261,7 +301,16 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
             title="내보내기 종료일"
           />
           <button
-            onClick={handleExport}
+            onClick={() => handleExport('summary')}
+            disabled={exporting}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/20 text-sky-400 rounded-lg hover:bg-sky-500/30 border border-sky-500/30 text-xs font-medium disabled:opacity-30 disabled:cursor-not-allowed"
+            title="선택한 기간의 용접 1회당 한 줄: 이음 길이·패스 길이·아크 시간·전체 시간·가동률"
+          >
+            <Download className={`w-3.5 h-3.5 ${exporting ? 'animate-pulse' : ''}`} />
+            생산 요약
+          </button>
+          <button
+            onClick={() => handleExport('points')}
             disabled={exporting}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-medium disabled:opacity-30 disabled:cursor-not-allowed"
             title={isPendant ? '선택한 기간의 작업 내역을 CSV(엑셀) 파일로 USB 에 저장 (USB 를 먼저 꽂으세요)' : '선택한 기간의 작업 내역을 포인트별로 CSV(엑셀) 파일로 저장'}

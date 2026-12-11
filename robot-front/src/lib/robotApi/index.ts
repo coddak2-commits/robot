@@ -1704,6 +1704,8 @@ export interface WeldingLogSegment {
   actual_sec?: number;
   /** 파트와 파트 사이를 건너가는 구간(용접 아님). expected_sec는 0으로 둔다 (v1.1.137). */
   is_transition?: boolean;
+  /** [v1.1.364] 용접 구간의 패스(1 = 1패스·수직, 2 = 수평 2패스). 전환 구간은 없음. 이 키가 있는 로그만 이음 길이를 낸다. */
+  pass?: number;
   gap?: number;
   weld_voltage?: number | null;
   weld_current?: number | null;

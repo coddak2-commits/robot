@@ -1,0 +1,10 @@
+v1.1.364: 생산 요약 CSV 내보내기
+
+- weldingExecution.ts: 용접 구간 segments 에 pass(1/2) 저장 (2패스는 파트 이름으로 구분)
+- robotApi WeldingLogSegment: pass 추가
+- OperationHistoryPanel.tsx: 생산 요약 버튼, buildSummaryCsv(용접 1회 = 한 줄: 패스 수, 이음 길이, 패스 길이, 아크 시간, 전체 시간, 가동률)
+- DB 변경 없음(segments JSON 에 들어감)
+- 버전 1.1.364
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6
