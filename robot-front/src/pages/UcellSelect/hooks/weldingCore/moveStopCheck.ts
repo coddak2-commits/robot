@@ -153,7 +153,8 @@ export const VERTICAL_END_HOME_LIN = { linVel: 30, linAcc: 100 };
 // [v1.1.308] 수직 끝 -> 홈의 관절 이동(팔 접기, J1 회전) 최대 속도.
 // 50 일 때 팔을 뻗은 자세에서 접고 도는 구간만 유독 빨랐다(2026-11-17 15:47 영상).
 // [v1.1.309] 30 -> 40 (시간이 너무 늘지 않게, 사용자 요청).
-const VERTICAL_END_HOME_JOINT_SPEED = 40;
+// [v1.1.361] 40 -> 35. 팔 접기를 두 번(팔 -> 손목)으로 나누면서 같이 낮춤 (사용자 요청 2026-12-11).
+const VERTICAL_END_HOME_JOINT_SPEED = 35;
 const verifyHomeLinArrival = async (
   target: { x: number; y: number; z: number },
   what = '홈 TCP',
@@ -352,10 +353,24 @@ export const moveHomeFromVerticalEnd = async (
     log_helpers.warn('homeFromVerticalEnd.status', '현재 관절값 조회 실패', { error: String(error) });
   }
   if (current) {
+    // [v1.1.361] 팔 접기를 두 번으로 나눈다 (사용자 요청 2026-12-11).
+    // 한 번에 J2~J6 을 홈 값으로 보내면 팔꿈치가 바깥으로 넘어가면서 손목도 같이 크게 돌아
+    // 토치가 휙 돌았다(2026-12-11 09:01 영상, P7 -> P8 높이 -> 팔 접기).
+    //   1) 팔: J2·J3 만 홈 값, J4~J6 은 지금 값 그대로 -> 토치 방향 유지한 채 U셀에서 로봇 쪽으로 먼저 빠짐
+    //   2) 손목: J4~J6 까지 홈 값 (U셀에서 떨어진 자리에서 손목을 돌림)
+    // 1) 이 실패하면 경고만 남기고 2) 로 간다(종전 한 번 접기와 같은 목표).
+    const armFold = [current[0], homePoint.joints[1], homePoint.joints[2], current[3], current[4], current[5]];
+    log_helpers.info(
+      'homeFromVerticalEnd.foldArm',
+      `수직 끝 -> 홈: J1 ${current[0].toFixed(2)} 고정, 팔(J2·J3)만 홈 자세로 접기`,
+    );
+    const a = await moveToJointWithStopCheck(armFold, speed, tool, user, stopRef);
+    if (a.stopped) return a;
+    if (!a.success) log_helpers.warn('homeFromVerticalEnd.foldArm.failed', '팔(J2·J3) 접기 실패 - 손목까지 한 번에 접기로 진행');
     const fold = [current[0], ...homePoint.joints.slice(1)];
     log_helpers.info(
       'homeFromVerticalEnd.fold',
-      `수직 끝 -> 홈: J1 ${current[0].toFixed(2)} 고정, 나머지 관절만 홈 자세로 접기`,
+      `수직 끝 -> 홈: J1 ${current[0].toFixed(2)} 고정, 손목(J4~J6)까지 홈 자세로 접기`,
     );
     const f = await moveToJointWithStopCheck(fold, speed, tool, user, stopRef);
     if (f.stopped) return f;

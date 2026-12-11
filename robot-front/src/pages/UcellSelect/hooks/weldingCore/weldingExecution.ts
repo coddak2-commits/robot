@@ -1576,7 +1576,27 @@ export async function executeWelding(
           // 이고, P1도 터치센싱 접근 때 base +X 오프셋 자리에 매번 도달한다. 그 방식을 그대로 쓴다.
           //   base +X 후퇴 -> 홈 MoveJ -> (아래 ②) 목표 앞 상공 IK MoveJ -> 하강 -> ③ 진입.
           // 홈을 거치므로 팔이 U셀 안을 가로지르지 않는다.
-          const crossRetract = sequenceSettings.touchHomeRetractOffset;
+          // [v1.1.361] 후퇴한 자리가 홈보다 로봇 쪽(base +X)으로 더 들어가지 않게 거리를 줄인다 (사용자 요청 2026-12-11).
+          // 2026-12-11 08:48: U셀이 전보다 로봇 쪽으로 약 73mm 가깝게 놓여(P12 X -457, 12-02/04 는 -529)
+          // P12 에서 +X 100mm 후퇴한 자리가 X -357(홈 X -435 보다 78mm 안쪽)이 됐다. J1 은 오른쪽 끝(P10)에서
+          // 시작해 홈과 약 68도 차이. 거기서 자세 오류가 나고 홈 MoveJ 가 실행되지 않아 2패스 전환이 멈췄다.
+          // 이동 자체는 거부되지 않아 아래 retreatBaseX 의 거리 줄이기가 걸리지 않았다.
+          // 홈 X 까지만 빠지고, 그 거리가 최소(CROSS_RETRACT_MIN_MM)보다 작으면 최소 거리로 빠진다
+          // (아예 안 빠지면 그 자리에서 홈으로 가며 와이어가 모재를 스친다, v1.1.212 주석).
+          // 수직 끝(P1/P7)에서 빠지는 경로(exitFromVerticalEnd)는 이 값을 쓰지 않는다.
+          let crossRetract = sequenceSettings.touchHomeRetractOffset;
+          if (homePoint?.tcp && prevPoint.tcp && !isVerticalEndPointId(prevPoint.id)) {
+            const roomToHomeX = Math.floor(homePoint.tcp.x - prevPoint.tcp.x);
+            if (roomToHomeX < crossRetract) {
+              const capped = Math.max(roomToHomeX, CROSS_RETRACT_MIN_MM);
+              log_weldingExecution.info(
+                'welding.partTransition.retract.capped',
+                `파트 전환(횡단): ${prevPoint.name} 후퇴 ${crossRetract}mm -> ${capped}mm (홈 X ${homePoint.tcp.x.toFixed(1)} 까지만)`,
+                { prevX: prevPoint.tcp.x, homeX: homePoint.tcp.x, roomToHomeX },
+              );
+              crossRetract = capped;
+            }
+          }
           // [v1.1.253] 수직 끝(P1/P7)에서는 아래로 빠져나오는 경로를 쓴다. exitFromVerticalEnd 참고.
           const useVerticalExit = isVerticalEndPointId(prevPoint.id);
           log_weldingExecution.info(

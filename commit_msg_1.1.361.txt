@@ -1,0 +1,8 @@
+v1.1.361: 팔 접기 두 번(팔 -> 손목)·속도 35, 횡단 후퇴 거리 홈 X 제한
+
+- moveStopCheck.ts moveHomeFromVerticalEnd: foldArm(J2·J3 만 홈) -> fold(J4~J6 까지 홈) -> 홈 MoveJ. VERTICAL_END_HOME_JOINT_SPEED 40 -> 35
+- weldingExecution.ts 파트 전환(횡단) 후퇴: crossRetract 를 홈 X - 이전 점 X 로 제한(최소 CROSS_RETRACT_MIN_MM), 수직 끝 제외. 로그 welding.partTransition.retract.capped
+- 버전 1.1.361 (lib/index.ts APP_VERSION 이 1.1.360 에서 빠져 있던 것 포함)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
