@@ -1,0 +1,8 @@
+v1.1.338: 수동 송급 밀기 보정 (용접기 F11 1.0m/min 기준)
+
+- lib/wireFeed.ts forward 117ms/8.46mm/s -> 108ms/14.59mm/s (25mm 3072 -> 1821ms)
+  F11 ADP -> 1.0m/min 고정 후 실측(25mm 요청 43,42,44,44 / 5mm 8,9,9,9)으로 계산
+- 당기기 그대로
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

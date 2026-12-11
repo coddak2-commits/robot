@@ -1,0 +1,8 @@
+v1.1.336: 수동 송급 밀기 보정을 242 값으로 되돌림
+
+- lib/wireFeed.ts COLD(=HOT) forward 384ms/8.26mm/s -> 117ms/8.46mm/s
+  (324 값으로도 25mm 요청 -> 30mm, 사용자 결정으로 242 값 복귀)
+- 당기기(397ms/20.48mm/s) 그대로
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

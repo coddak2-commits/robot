@@ -1,0 +1,13 @@
+v1.1.343: 터치 보정값 장비별 저장·되살리기 (+ 1.1.342 펜던트 gap 위빙 폭·체류)
+
+- 코어: app_state 표 자동 생성(022), GET/PUT/DELETE /teaching/app-state/<key>
+- lib/touchOffsetStore.ts: touch_offset_last 저장/읽기/지우기, 사용 완료(completed) 표시
+- useWeldingOperations: 실제 터치센싱 시작 시 저장값 지움, 끝나면 결과 저장(작업·시각).
+  실제 용접이 끝까지 성공하면 completed. completed 인 보정값으로 처음부터 시작하면 확인창
+  (용접 계속·2패스만·드라이런·용접 테스트는 묻지 않음)
+- useTouchOffsetRestore: 화면을 새로 열 때 같은 작업이고 보정값이 없으면 확인창으로 되살림(펜던트·용접부 선택)
+- useWeldingHandlers: 터치센싱에 jobId/jobName 전달
+- (1.1.342) 펜던트 gap 조회 시 위빙 폭·좌우 체류도 DB 값 적용, DB 021 수직 gap 1~6
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

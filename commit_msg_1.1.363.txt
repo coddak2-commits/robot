@@ -1,0 +1,7 @@
+v1.1.363: 수직 시작 내림 10 -> 8mm
+
+- weldingExecution.ts: VERTICAL_START_DROP_MM_4PART 10 -> 8
+- 버전 1.1.363
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6

@@ -1,0 +1,7 @@
+v1.1.337: 수평 2패스 기본값 변경 (왼쪽·오른쪽)
+
+- DEFAULT_SECOND_PASS_SIDE: 위치 -2 -> -1.8, 뒤로 10 -> 8, 32V -> 33V, 33 -> 36cpm,
+  위빙 폭 4 -> 3.5mm, 1.5 -> 2Hz, 좌 체류 300 -> 0 (전류 320A, 평면 삼각파, 우 체류 0 그대로)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

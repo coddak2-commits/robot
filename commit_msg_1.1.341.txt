@@ -1,0 +1,7 @@
+v1.1.341: '2패스만' 양쪽 수평 한 번에 진행
+
+- executeWelding: 2패스만 한쪽 제한 제거. 체크된 수평 파트 2패스 모두 진행, 확인창에 파트 이름 모두 표시
+- 양쪽이면 왼 2패스 끝 -> 오른 2패스 시작은 기존 횡단 전환(+X 후퇴 -> 홈 -> P10)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

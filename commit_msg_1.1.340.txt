@@ -1,0 +1,12 @@
+v1.1.340: 수평 2패스 순서 변경 (1패스 -> 수직 -> 2패스)
+
+- addHorizontalSecondPass: 2패스를 같은 쪽 수직 파트 뒤로 옮김(수직이 실행될 때만, 2패스만 모드 제외)
+  순서: 왼 수평 1패스 -> 왼 수직 -> 왼 수평 2패스 -> 오른 수평 1패스 -> 오른 수직 -> 오른 수평 2패스
+- weldingExecution: 수직 끝(P1/P7) -> 2패스 시작 전환은 홈 경유(viaHomeToSecondPass)
+  홈까지: 수직 끝 빠지기 + moveHomeFromVerticalEnd(P1) / moveHomeFromP7ViaP8(P7)
+  홈에서: 용접 시작 진입과 같음(P4 토치 축 -Z 60/40, P10 구석 기준 직선)
+- 왼 2패스 끝(P6) -> 오른 수평 시작(P10)은 기존 횡단 전환(+X 후퇴 -> 홈 -> P10)
+- 1.1.339 까지 순서(수평 1패스 직후 2패스)는 v1.1.339 태그
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K

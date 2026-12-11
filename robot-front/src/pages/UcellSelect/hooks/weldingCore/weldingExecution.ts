@@ -774,7 +774,8 @@ export async function executeWelding(
   // 빠른 속도로 올라온다.
   // [v1.1.261] 10 -> 7mm (사용자 요청 2026-10-15). 20cpm 상승 구간도 내린 거리만큼이라 7mm 가 된다.
   // [v1.1.266] 7 -> 10mm (사용자 요청 2026-10-19). 상승 속도는 파트 속도 x 1.3.
-  const VERTICAL_START_DROP_MM_4PART = 10;
+  // [v1.1.363] 10 -> 8mm (사용자 요청 2026-12-11).
+  const VERTICAL_START_DROP_MM_4PART = 8;
   const VERTICAL_START_POINT_IDS = ['p3', 'p9'];
   // [v1.1.243] 모서리 파트가 있을 때만. 4파트(227 구성)에서는 P3/P9 가 모서리 바닥이라
   // 10mm 내리면 바닥판으로 들어간다.

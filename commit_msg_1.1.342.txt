@@ -1,0 +1,9 @@
+v1.1.342: 펜던트 gap 조회 시 위빙 폭·체류도 DB 값 적용
+
+- pendant 용접 시작 gap 조회: 전류·전압·속도에 더해 weave_range_mm, weave_left/right_dwell_ms 를
+  포인트 weaveParams(weaveRange, weaveLeftStayTime, weaveRightStayTime)에 넣음(실행 값 + 화면 상태)
+- 위빙 종류·주파수는 포인트 값 그대로. 위빙 없는 포인트(none)는 위빙 값 안 바꿈
+- DB: database/migrations/021_vertical_gap_params.sql, DB_STATE.md 2.5
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcB9UcqXNNvNt71uY7K
