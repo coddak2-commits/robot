@@ -83,6 +83,7 @@ function buildCsv(logs: WeldingLogData[]): string {
 // 패스 길이 = 끝까지 간 용접 구간 전체(1패스 + 2패스). 아크 시간 = 그 구간들의 이동 시간 합
 // (아크 켜기·끄기·크레이터 대기는 빠짐). 가동률 = 아크 시간 / 전체 시간.
 // 1.1.363 이전 로그는 구간에 패스 구분이 없어 패스 수·이음 길이를 비워 둔다.
+// [v1.1.365] 실제 용접만 넣는다(드라이런·시뮬레이션·터치센싱 제외, 사용자 요청 2026-12-11). 그 기록은 작업내역 CSV 에 남는다.
 const SUMMARY_HEADER = [
   '로그ID', '시작', '종료', '작업명', '작업유형', '결과',
   '패스 수', '이음 길이(mm)', '패스 길이(mm)', '아크 시간(초)', '전체 시간(초)', '가동률(%)',
@@ -201,17 +202,18 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
         all.push(...result.logs);
         if (result.logs.length < EXPORT_PAGE_SIZE || all.length >= result.total) break;
       }
-      if (all.length === 0) {
-        showAlert(`${exportFrom} ~ ${exportTo} 기간에 작업 내역이 없습니다.`, { type: 'warning' });
+      const target = kind === 'summary' ? all.filter(l => l.operation_type === 'welding') : all;
+      if (target.length === 0) {
+        showAlert(`${exportFrom} ~ ${exportTo} 기간에 ${kind === 'summary' ? '용접' : '작업'} 내역이 없습니다.`, { type: 'warning' });
         return;
       }
-      const csv = kind === 'summary' ? buildSummaryCsv(all) : buildCsv(all);
+      const csv = kind === 'summary' ? buildSummaryCsv(target) : buildCsv(target);
       const prefix = kind === 'summary' ? '생산요약' : '작업내역';
       const name = `${prefix}_${exportFrom.replace(/-/g, '')}-${exportTo.replace(/-/g, '')}.csv`;
       if (isPendant) {
         const r = await saveFileToPendantUsb(name, csv);
         if (r?.status_code === 200) {
-          showAlert(`${all.length}건 USB 저장 완료 (${name}). USB 를 뽑아도 됩니다.`, { type: 'success' });
+          showAlert(`${target.length}건 USB 저장 완료 (${name}). USB 를 뽑아도 됩니다.`, { type: 'success' });
         } else {
           showAlert(r?.data?.message || 'USB 저장에 실패했습니다.', { type: 'error' });
         }
@@ -226,7 +228,7 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showAlert(`${all.length}건 내보내기 완료 (${name})`, { type: 'success' });
+      showAlert(`${target.length}건 내보내기 완료 (${name})`, { type: 'success' });
     } catch (error) {
       console.error('작업 내역 내보내기 실패:', error);
       showAlert('작업 내역 내보내기에 실패했습니다.', { type: 'error' });

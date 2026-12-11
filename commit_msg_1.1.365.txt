@@ -1,0 +1,7 @@
+v1.1.365: 생산 요약에서 드라이런 제외
+
+- OperationHistoryPanel.tsx: 생산 요약은 operation_type welding 만(드라이런·시뮬레이션·터치센싱 제외), 건수 알림도 내보낸 건수로
+- 버전 1.1.365
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6
