@@ -1,0 +1,8 @@
+v1.1.367: '용접전 터치센싱' 체크박스 숨김
+
+- ToolbarControls.tsx: SHOW_AUTO_TOUCH_SENSING = false 로 체크박스·구분선 숨김. autoTouchSensing 은 늘 false
+- useWeldingHandlers 자동 터치센싱 코드는 그대로(다시 쓰려면 true)
+- 버전 1.1.367
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6

@@ -1,5 +1,10 @@
 import { Wifi, WifiOff } from 'lucide-react';
 
+// [v1.1.367] '용접전 터치센싱' 체크박스 숨김 (사용자 결정 2026-12-14). 터치센싱 뒤 보정값을 사람이 보지 않고
+// 바로 아크를 켜서, 지금 단계(U셀 위치 매번 다름, 와이어 손으로 맞춤)에는 맞지 않음. 코드는 그대로 두고
+// 화면에서만 뺐다 -> autoTouchSensing 은 늘 false. 다시 쓰려면 true 로. 상세 프로젝트 문서 claude/auto-touch-hidden.md
+const SHOW_AUTO_TOUCH_SENSING = false;
+
 export interface ToolbarControlsProps {
   wsConnected: boolean;
   isTracking: boolean;
@@ -115,19 +120,23 @@ export function ToolbarControls({
       >
         와이어 조정
       </button>
-      <div className="w-px h-4 bg-gray-600" />
-      <label
-        className="flex items-center gap-1.5 text-xs text-yellow-400 cursor-pointer select-none"
-        title="용접 시작 전 터치센싱을 자동으로 수행합니다"
-      >
-        <input
-          type="checkbox"
-          checked={autoTouchSensing}
-          onChange={e => onAutoTouchSensingChange(e.target.checked)}
-          className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-yellow-500 focus:ring-yellow-500 focus:ring-offset-0"
-        />
-        용접전 터치센싱
-      </label>
+      {SHOW_AUTO_TOUCH_SENSING && (
+        <>
+          <div className="w-px h-4 bg-gray-600" />
+          <label
+            className="flex items-center gap-1.5 text-xs text-yellow-400 cursor-pointer select-none"
+            title="용접 시작 전 터치센싱을 자동으로 수행합니다"
+          >
+            <input
+              type="checkbox"
+              checked={autoTouchSensing}
+              onChange={e => onAutoTouchSensingChange(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-gray-600 bg-gray-700 text-yellow-500 focus:ring-yellow-500 focus:ring-offset-0"
+            />
+            용접전 터치센싱
+          </label>
+        </>
+      )}
       <div className="w-px h-4 bg-gray-600" />
       <div className="flex items-center gap-2">
         <span className="text-gray-400 text-xs">폭:</span>
