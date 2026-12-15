@@ -35,10 +35,11 @@ const STEP_OPTIONS = [1.0, 5.0, 25.0]; // v1.1.178: 와이어 조정 화면(/gap
 // 갭은 그대로 P4/P10 에 저장한다. 모서리 파트의 조건 포인트가 P4/P10 이다.
 const SEGMENTS: { key: string; startId: string; endId: string; label: string; offsetX?: number; offsetY?: number }[] = [
   // [v1.1.362] 수직은 박스 한 칸 (위/아래 따로 넣던 1.1.348 기능 뺌). 값은 P2/P8 에 저장(종전 아래 박스 자리), 박스는 P2/P8 옆.
-  { key: 'p1-p3', startId: 'p2', endId: 'p2', label: '1-3', offsetX: -25 },
+  // [v1.1.368] 박스가 P2/P8 동그라미를 가려서 위치만 P2~P3 / P8~P9 사이(종전 아래 박스 자리)로. 값은 그대로 startId(P2/P8)에 저장.
+  { key: 'p1-p3', startId: 'p2', endId: 'p3', label: '1-3', offsetX: -25 },
   { key: 'p4-p3', startId: 'p4', endId: 'p3', label: '3-4', offsetX: -70 },
   { key: 'p5-p6', startId: 'p5', endId: 'p6', label: '5-6', offsetY: 85 },
-  { key: 'p7-p9', startId: 'p8', endId: 'p8', label: '7-9', offsetX: 25 },
+  { key: 'p7-p9', startId: 'p8', endId: 'p9', label: '7-9', offsetX: 25 },
   { key: 'p10-p9', startId: 'p10', endId: 'p9', label: '9-10', offsetX: 70 },
   { key: 'p11-p12', startId: 'p11', endId: 'p12', label: '11-12', offsetY: 85 },
 ];
@@ -46,9 +47,10 @@ const SEGMENTS: { key: string; startId: string; endId: string; label: string; of
 // [v1.1.243] 4파트(227 이전) 구성의 세그먼트. 수평은 시작점(P4/P10)에 갭을 저장한다.
 const SEGMENTS_4PART: typeof SEGMENTS = [
   // [v1.1.362] 수직은 박스 한 칸 (위/아래 따로 넣던 1.1.348 기능 뺌). 값은 P2/P8 에 저장(종전 아래 박스 자리), 박스는 P2/P8 옆.
-  { key: 'p1-p3', startId: 'p2', endId: 'p2', label: '1-3', offsetX: -25 },
+  // [v1.1.368] 박스가 P2/P8 동그라미를 가려서 위치만 P2~P3 / P8~P9 사이(종전 아래 박스 자리)로. 값은 그대로 startId(P2/P8)에 저장.
+  { key: 'p1-p3', startId: 'p2', endId: 'p3', label: '1-3', offsetX: -25 },
   { key: 'p4-p6', startId: 'p4', endId: 'p6', label: '4-6', offsetY: 85 },
-  { key: 'p7-p9', startId: 'p8', endId: 'p8', label: '7-9', offsetX: 25 },
+  { key: 'p7-p9', startId: 'p8', endId: 'p9', label: '7-9', offsetX: 25 },
   { key: 'p10-p12', startId: 'p10', endId: 'p12', label: '10-12', offsetY: 85 },
 ];
 const getSegments = () => (hasCornerParts() ? SEGMENTS : SEGMENTS_4PART);

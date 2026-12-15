@@ -1,0 +1,7 @@
+v1.1.368: 펜던트 수직 gap 박스 위치
+
+- pendant/index.tsx SEGMENTS·SEGMENTS_4PART: 수직 박스 endId p2->p3, p8->p9 (박스 위치만 P2~P3 / P8~P9 사이로, 저장은 startId P2/P8 그대로)
+- 버전 1.1.368
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6
