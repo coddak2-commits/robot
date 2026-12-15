@@ -119,6 +119,8 @@ export function CellSelectionCore({
     isTouchSensing,
     isArcTesting,
     currentPointIndex,
+    currentPointId,
+    currentPointTotal,
     simulationMode,
     dryRunMode,
     startTouchSensing,
@@ -622,7 +624,8 @@ export function CellSelectionCore({
                         canvasWidth={canvasFitW}
                         canvasHeight={canvasFitH}
                         animated={true}
-                        currentPointId={isWelding && currentPointIndex >= 0 ? teachingWeldPoints[currentPointIndex]?.id ?? null : null}
+                        /* [v1.1.371] 실행 순서 index 대신 진행 중 포인트 id 로 하이라이트 */
+                        currentPointId={isWelding ? currentPointId : null}
                         // [v1.1.356] 치수선(길이) 숨김 - 펜던트(1.1.349)와 통일 (사용자 요청 2026-12-08)
                         showDimensions={false}
                       />
@@ -700,6 +703,7 @@ export function CellSelectionCore({
                     simulationMode={simulationMode}
                     dryRunMode={dryRunMode}
                     currentPointIndex={currentPointIndex}
+                    currentPointTotal={currentPointTotal}
                     savedPointsCount={savedPointsCount}
                     isSavingJob={isSavingJob}
                     onSelectPoint={setSelectedPointId}

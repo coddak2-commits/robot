@@ -13,6 +13,13 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
   const [arcActive, setArcActive] = useState(false);
   const [isTouchSensing, setIsTouchSensing] = useState(false);
   const [currentPointIndex, setCurrentPointIndex] = useState(-1);
+  // [v1.1.371] 용접 중 진행 포인트 id·실행 순서 개수 (화면 하이라이트·진행률)
+  const [currentPointId, setCurrentPointId] = useState<string | null>(null);
+  const [currentPointTotal, setCurrentPointTotal] = useState(0);
+  const setCurrentPointInfo = useCallback((id: string | null, total: number) => {
+    setCurrentPointId(id);
+    setCurrentPointTotal(total);
+  }, []);
   const [simulationMode, setSimulationMode] = useState(false);
   const [dryRunMode, setDryRunMode] = useState(false);
   const [lastWeldingResult, setLastWeldingResult] = useState<WeldingResult | null>(null);
@@ -140,6 +147,7 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
       showAlert,
       setLastWeldingResult,
       setArcActive,
+      setCurrentPointInfo,
     };
     try {
       const result = await executeWelding(
@@ -155,8 +163,9 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
       setIsWelding(false);
       setArcActive(false);
       setCurrentPointIndex(-1);
+      setCurrentPointInfo(null, 0);
     }
-  }, [isArcTesting, isWelding, showAlert]);
+  }, [isArcTesting, isWelding, showAlert, setCurrentPointInfo]);
   const stopWelding = useCallback(async () => {
     log_useWeldingOperations.warn('welding.stop', '용접 긴급 정지');
     stopRef.current = true;
@@ -170,13 +179,16 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
     setIsWelding(false);
     setArcActive(false);
     setCurrentPointIndex(-1);
-  }, []);
+    setCurrentPointInfo(null, 0);
+  }, [setCurrentPointInfo]);
   return {
     isArcTesting,
     isWelding,
     arcActive,
     isTouchSensing,
     currentPointIndex,
+    currentPointId,
+    currentPointTotal,
     simulationMode,
     dryRunMode,
     lastWeldingResult,

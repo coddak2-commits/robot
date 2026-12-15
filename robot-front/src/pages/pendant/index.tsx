@@ -180,6 +180,8 @@ const PendantInner: React.FC = () => {
     isWelding,
     isTouchSensing,
     currentPointIndex,
+    currentPointId,
+    currentPointTotal,
     startWelding,
     stopWelding,
     startTouchSensing,
@@ -707,7 +709,8 @@ const PendantInner: React.FC = () => {
           canvasWidth={canvasW}
           canvasHeight={canvasH}
           animated
-          currentPointId={isWelding && currentPointIndex >= 0 ? weldPoints[currentPointIndex]?.id ?? null : null}
+          /* [v1.1.371] 실행 순서 index 대신 진행 중 포인트 id 로 하이라이트(2패스·전환 포함 순서와 화면 목록이 달라 어긋났음) */
+          currentPointId={isWelding ? currentPointId : null}
           showDimensions={false}
           pathHistory={robotPathHistory}
           currentPosition={isTracking ? currentRobotPosition : undefined}
@@ -807,12 +810,12 @@ const PendantInner: React.FC = () => {
               <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 4, display: 'flex', justifyContent: 'space-between' }}>
                 <span>진행 중</span>
                 <span style={{ color: '#86efac', fontWeight: 'bold' }}>
-                  {currentPointIndex + 1} / {savedCount}
+                  {currentPointIndex + 1} / {currentPointTotal > 0 ? currentPointTotal : savedCount}
                 </span>
               </div>
               <div style={{ height: 8, background: '#020617', borderRadius: 4, overflow: 'hidden' }}>
                 <div style={{
-                  width: `${savedCount > 0 ? ((currentPointIndex + 1) / savedCount) * 100 : 0}%`,
+                  width: `${(currentPointTotal > 0 ? currentPointTotal : savedCount) > 0 ? Math.min(100, ((currentPointIndex + 1) / (currentPointTotal > 0 ? currentPointTotal : savedCount)) * 100) : 0}%`,
                   height: '100%', background: '#10b981', transition: 'width 0.3s',
                 }} />
               </div>

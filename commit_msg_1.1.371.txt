@@ -1,0 +1,10 @@
+v1.1.371: 용접 중 현재 포인트 표시 어긋남 수정
+
+- weldingExecution markPointIndex 에서 setCurrentPointInfo(실행 포인트 id, 실행 순서 개수) 호출
+- useWeldingOperations: currentPointId·currentPointTotal 상태, 용접 끝·정지 때 초기화
+- pendant/UcellSelect: 캔버스 하이라이트를 weldPoints[index] 대신 currentPointId 로, 진행 개수 분모를 currentPointTotal 로(펜던트 막대 100% 상한)
+- TeachingTabContent: 용접 중 진행 개수 분모 currentPointTotal
+- 버전 1.1.371
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6

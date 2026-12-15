@@ -20,6 +20,8 @@ export interface TeachingTabContentProps {
   simulationMode: boolean;
   dryRunMode: boolean;
   currentPointIndex: number;
+  // [v1.1.371] 용접 중 실행 순서 전체 개수(2패스 포함). 0 이면 저장 포인트 수로 표시
+  currentPointTotal?: number;
   savedPointsCount: number;
   isSavingJob: boolean;
   onSelectPoint: (id: string | null) => void;
@@ -67,6 +69,7 @@ export function TeachingTabContent({
   simulationMode,
   dryRunMode,
   currentPointIndex,
+  currentPointTotal = 0,
   savedPointsCount,
   isSavingJob,
   onSelectPoint,
@@ -279,7 +282,7 @@ export function TeachingTabContent({
               {isTouchSensing
                 ? (dryRunMode ? '터치 테스트' : '터치 센싱')
                 : (dryRunMode ? 'DryRun' : '용접')
-              } 진행 중: {currentPointIndex + 1} / {savedPoints.length}
+              } 진행 중: {currentPointIndex + 1} / {!isTouchSensing && currentPointTotal > 0 ? currentPointTotal : savedPoints.length}
             </p>
           </div>
           <button

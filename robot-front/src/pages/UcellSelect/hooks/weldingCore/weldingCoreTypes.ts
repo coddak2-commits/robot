@@ -139,6 +139,10 @@ export interface UseWeldingOperationsReturn {
   arcActive: boolean;
   isTouchSensing: boolean;
   currentPointIndex: number;
+  // [v1.1.371] 용접 중 실제로 진행 중인 포인트 id 와 실행 순서 전체 개수.
+  // 실행 순서(2패스·파트 전환 포함)는 화면 포인트 목록과 길이·순서가 달라 index 로는 화면 포인트를 못 찾는다.
+  currentPointId: string | null;
+  currentPointTotal: number;
   simulationMode: boolean;
   dryRunMode: boolean;
   lastWeldingResult: WeldingResult | null;

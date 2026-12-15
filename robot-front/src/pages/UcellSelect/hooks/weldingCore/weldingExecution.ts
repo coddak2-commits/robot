@@ -585,6 +585,8 @@ export interface WeldingExecutionContext {
   ) => void;
   setLastWeldingResult: (result: WeldingResult | null) => void;
   setArcActive?: (active: boolean) => void;
+  // [v1.1.371] 진행 중 포인트 id·실행 순서 개수를 화면에 알린다(하이라이트·진행률용)
+  setCurrentPointInfo?: (id: string | null, total: number) => void;
 }
 export async function executeWelding(
   teachingPoints: TeachingPoint[],
@@ -618,6 +620,8 @@ export async function executeWelding(
   const markPointIndex = (index: number) => {
     lastPointIndex = index;
     setCurrentPointIndex(index);
+    // [v1.1.371] 화면 포인트 목록 index 와 실행 순서 index 가 달라 id 로 넘긴다
+    context.setCurrentPointInfo?.(weldingPoints[index]?.id ?? null, weldingPoints.length);
   };
   const startFromClosest = options?.startFromClosest ?? false;
   const currentTcp = options?.currentTcp;
