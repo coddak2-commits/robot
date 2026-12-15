@@ -1,0 +1,7 @@
+v1.1.370: 터치센싱 실패 알림 원인별 구분
+
+- touchSensing.ts searchFailure: 코어 응답 data.delta_*·search_dis 로 실패 종류 판단(1mm 미만 notMoved / 탐색거리-2mm 이상 noContact / 그 사이 midStop), 알림에 할 일 안내, 로그 touchSensing.search.failed 에 kind·moved·searchDis
+- 버전 1.1.370
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013avNcBUDVbSnViGkjMkqB6

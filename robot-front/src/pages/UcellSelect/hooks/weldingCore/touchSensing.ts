@@ -49,16 +49,50 @@ async function performRealTouchSensing(
     dz = 0;
   // v1.1.150: 탐색이 실패(미접촉 포함)하면 이 포인트 결과를 쓰지 않고 실패로 돌려준다.
   // 이전에는 실패한 방향만 0으로 두고 다음으로 넘어갔다.
+  // [v1.1.370] 실패를 움직인 거리로 나눠 작업자에게 할 일을 다르게 알린다(사용자 요청 2026-12-15).
+  // 코어는 실패해도 data.delta_x|y|z(움직인 거리)와 search_dis(탐색 거리)를 돌려준다.
+  // - 1mm 미만: 출발 전에 거부(12-15 P11 하단 0.04mm) -> 포인트 자세·탐색 거리 문제
+  // - 탐색 거리 -2mm 이상: 끝까지 가도 안 닿음(12-15 P4 앞판 80.1mm) -> 와이어 길이·U셀 위치 문제
+  // - 그 사이: 가다가 멈춤 -> 간섭·알람 확인
   const searchFailure = (
     label: string,
-    res: { status_code?: number; message?: string } | null | undefined,
+    res: { status_code?: number; message?: string; data?: unknown } | null | undefined,
   ): PointTouchResult => {
     const reason = res?.message ?? `status=${res?.status_code ?? 'none'}`;
+    const d = (res?.data ?? {}) as Record<string, unknown>;
+    const deltaKey = Object.keys(d).find(k => k.startsWith('delta_'));
+    const deltaRaw = deltaKey ? Number(d[deltaKey]) : NaN;
+    const searchDis = Number(d.search_dis);
+    const moved = Math.abs(deltaRaw);
+    let kind: 'notMoved' | 'noContact' | 'midStop' | 'unknown' = 'unknown';
+    let guide = '';
+    if (Number.isFinite(moved)) {
+      if (moved < 1) {
+        kind = 'notMoved';
+        guide = `로봇이 탐색을 시작하지 못했습니다(움직인 거리 ${moved.toFixed(1)}mm).\n` +
+          '이 포인트의 토치 자세나 탐색 끝 위치가 로봇이 갈 수 없는 자세일 수 있습니다.\n' +
+          '이 포인트를 다시 찍거나, 설정에서 터치 탐색 거리를 줄여 보세요.';
+      } else if (Number.isFinite(searchDis) && searchDis > 0 && moved >= searchDis - 2) {
+        kind = 'noContact';
+        guide = `탐색 거리 ${searchDis.toFixed(0)}mm 를 다 가도록 닿지 않았습니다.\n` +
+          '와이어 길이(25mm)와 U셀 위치를 확인하세요.';
+      } else {
+        kind = 'midStop';
+        guide = `${moved.toFixed(1)}mm 가다가 멈췄습니다.\n` +
+          '주변에 부딪힌 곳이 없는지, 로봇 알람을 확인하세요.';
+      }
+    }
     log_touchSensing.error('touchSensing.search.failed', `${point.name} ${label} 탐색 실패`, {
       status: res?.status_code,
       reason,
+      kind,
+      moved: Number.isFinite(moved) ? moved : null,
+      searchDis: Number.isFinite(searchDis) ? searchDis : null,
     });
-    return { dx, dy, dz, stopped: false, error: `${point.name} ${label} 탐색 실패: ${reason}` };
+    const error = guide
+      ? `${point.name} ${label} 탐색 실패\n${guide}`
+      : `${point.name} ${label} 탐색 실패: ${reason}`;
+    return { dx, dy, dz, stopped: false, error };
   };
   try {
     if (hasCenter && !stopRef.current) {
