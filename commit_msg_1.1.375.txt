@@ -1,0 +1,7 @@
+v1.1.375: 설정 로봇 탭 최소 위빙 거리 칸 삭제
+
+- RobotSettingsTab: min_weaving_distance 입력 삭제. weldingExecution 은 이 값으로 로그 경고(welding.weaving.shortSegment)만 남기고 위빙은 그대로 함. DB 값 계속 읽음(기본 50)
+- 안 쓰게 된 Sliders 아이콘 import 삭제
+- 버전 1.1.375
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Cpu, AlertCircle, RefreshCw, CheckCircle, XCircle, Sliders, History } from 'lucide-react';
+import { Settings, Cpu, AlertCircle, RefreshCw, CheckCircle, XCircle, History } from 'lucide-react';
 import type { RobotSettingsData, RobotErrorData, RobotErrorEvent } from '..';
 import { updateRobotSettings, getRobotErrorHistory } from '../../../lib';
 import { SettingsToggleRow } from '../../../components/common/index';
@@ -159,39 +159,7 @@ const RobotSettingsTab: React.FC<RobotSettingsTabProps> = ({
             <div className="w-11 h-6 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
           </label>
         </div>
-        {}
-        <div className="flex items-center justify-between bg-gray-800/50 rounded-xl p-4 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-purple-500/20 rounded-lg flex items-center justify-center">
-              <Sliders className="w-5 h-5 text-purple-400" />
-            </div>
-            <div>
-              <div className="text-white font-medium">최소 위빙 거리</div>
-              <div className="text-gray-400 text-xs mt-0.5">
-                포인트 간 거리가 이 값보다 작으면 위빙이 비활성화됩니다
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={10}
-              max={500}
-              step={10}
-              value={robotCoordSettings.min_weaving_distance}
-              onChange={e => {
-                const newValue = Math.max(10, Math.min(500, Number(e.target.value)));
-                setRobotCoordSettings(prev => ({ ...prev, min_weaving_distance: newValue }));
-              }}
-              onBlur={e => {
-                const newValue = Math.max(10, Math.min(500, Number(e.target.value)));
-                updateRobotSettings({ min_weaving_distance: newValue }).catch(console.error);
-              }}
-              className="w-24 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white text-center focus:outline-none focus:border-purple-500"
-            />
-            <span className="text-gray-400 text-sm">mm</span>
-          </div>
-        </div>
+        {/* [v1.1.375] 최소 위빙 거리 칸 삭제: 용접 시작 때 로그 경고(welding.weaving.shortSegment)만 정하고 위빙·용접 동작은 안 바뀜. DB 값(기본 50)은 그대로 읽음 */}
         {}
         <div
           className={`rounded-xl p-5 border ${
