@@ -1,9 +1,9 @@
 import React from 'react';
-import { Settings, Shield, Globe, Clock, Moon, Sun, Bell, Bug } from 'lucide-react';
+import { Settings, Shield, Globe, Moon, Sun, Bell, Bug } from 'lucide-react';
 import type { SystemConfig } from '..';
 import { SettingsToggleRow } from '../../../components/common/index';
 import { useTheme, useLang } from '../../../contexts';
-import { setSoundEnabled, setAutoLogoutMinutes, setNotificationsEnabled } from '../../../lib/appSettings';
+import { setSoundEnabled, setNotificationsEnabled } from '../../../lib/appSettings';
 
 interface SystemEnvTabProps {
   config: SystemConfig;
@@ -49,23 +49,6 @@ const SystemEnvTab: React.FC<SystemEnvTabProps> = ({
               <option value="ko">한국어</option>
               <option value="en">English</option>
             </select>
-          </div>
-          <div>
-            <label className="block text-gray-400 text-sm mb-2 font-medium flex items-center gap-1">
-              <Clock className="w-4 h-4" />
-              자동 로그아웃 (분)
-            </label>
-            <input
-              type="number"
-              value={config.systemPreferences.autoLogoutMinutes}
-              onChange={e => {
-                const next = Number(e.target.value);
-                updatePref('autoLogoutMinutes', next);
-                setAutoLogoutMinutes(next);
-              }}
-              className="w-full px-4 py-4 bg-gray-900 border border-gray-700 rounded-xl text-white focus:border-cyan-500 focus:outline-none text-lg"
-              min="1"
-            />
           </div>
         </div>
         <div className="space-y-4">

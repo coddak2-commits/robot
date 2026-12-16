@@ -4,7 +4,6 @@ import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { ToggleSwitch_ToggleSwitch as ToggleSwitch } from '../common';
 import { useLang, useAlert } from '../../contexts';
 import { useOperationBusy, isOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBusy';
-import { getAutoLogoutMinutes } from '../../lib/appSettings';
 import { APP_VERSION } from '../../lib';
 import { Axios as axios } from '../../lib';
 import { setRobotMode, setAutoReconnect, getRealtimeRobotStatus, RealtimeRobotStatus, getRobotError, resetRobotError, RobotErrorData } from '../../lib';
@@ -447,43 +446,11 @@ const Header: React.FC = () => {
   );
 };
 export const Header_Header = Header;
-const IDLE_CHECK_INTERVAL_MS = 10000;
-const ACTIVITY_EVENTS: (keyof WindowEventMap)[] = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'];
+// [v1.1.376] 자동 로그아웃(입력 없이 N분 지나면 로그인 화면으로) 삭제 (사용자 결정 2026-12-16).
+// 펜던트·메뉴 화면은 원래 이 틀 밖이라 적용 안 됐고, 작업 흐름에 쓰이지 않음. 기록: 프로젝트 문서 claude/removed-settings.md
 const Layout: React.FC = () => {
   const location = useLocation();
-  const navigate = useNavigate();
   const hideHeaderFooter = location.pathname === '/login';
-  const lastActivityRef = useRef(Date.now());
-  useEffect(() => {
-    if (hideHeaderFooter) return;
-    const minutes = getAutoLogoutMinutes();
-    if (!minutes || minutes <= 0) return;
-    const timeoutMs = minutes * 60 * 1000;
-    const resetActivity = () => {
-      lastActivityRef.current = Date.now();
-    };
-    resetActivity();
-    ACTIVITY_EVENTS.forEach(evt => window.addEventListener(evt, resetActivity, { passive: true }));
-    const interval = setInterval(() => {
-      // [v1.1.307] 용접·터치센싱 중에는 자동 로그아웃하지 않는다 (끝난 뒤부터 다시 잰다).
-      if (isOperationBusy()) {
-        resetActivity();
-        return;
-      }
-      if (Date.now() - lastActivityRef.current >= timeoutMs) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('gap_token');
-        localStorage.removeItem('gap_user');
-        window.dispatchEvent(new Event('gap-auth-expired'));
-        navigate('/login');
-      }
-    }, IDLE_CHECK_INTERVAL_MS);
-    return () => {
-      ACTIVITY_EVENTS.forEach(evt => window.removeEventListener(evt, resetActivity));
-      clearInterval(interval);
-    };
-  }, [hideHeaderFooter, navigate]);
   return (
     <div className="h-screen flex flex-col overflow-hidden">
       {!hideHeaderFooter && <Header />}

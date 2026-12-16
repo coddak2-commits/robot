@@ -112,7 +112,6 @@ export interface SystemConfig {
   systemPreferences: {
     language: 'ko' | 'en';
     theme: 'dark' | 'light';
-    autoLogoutMinutes: number;
     soundEnabled: boolean;
     notificationsEnabled: boolean;
   };
@@ -127,7 +126,7 @@ let mockSystemConfig: SystemConfig = {
     preHeatTime: 2, postHeatTime: 3,
   },
   systemPreferences: {
-    language: 'ko', theme: 'dark', autoLogoutMinutes: 60,
+    language: 'ko', theme: 'dark',
     soundEnabled: true, notificationsEnabled: true,
   },
 };

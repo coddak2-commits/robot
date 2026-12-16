@@ -6,7 +6,7 @@ import {
   SystemConfig,
 } from '../../../lib';
 import { isDebugEnabled, setDebugEnabled } from '../../../utils';
-import { isSoundEnabled, getAutoLogoutMinutes, isNotificationsEnabled } from '../../../lib/appSettings';
+import { isSoundEnabled, isNotificationsEnabled } from '../../../lib/appSettings';
 import { useAlert, useTheme, useLang } from '../../../contexts';
 import {
   getSystemVersion,
@@ -123,7 +123,6 @@ export function useSystemSettingsData() {
           theme,
           language: lang,
           soundEnabled: isSoundEnabled(),
-          autoLogoutMinutes: getAutoLogoutMinutes(),
           notificationsEnabled: isNotificationsEnabled(),
         },
       });

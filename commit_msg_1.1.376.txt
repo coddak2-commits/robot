@@ -1,0 +1,9 @@
+v1.1.376: 자동 로그아웃 삭제
+
+- layout: 입력 없을 때 N분 뒤 로그인 화면으로 보내던 타이머(Layout useEffect) 삭제
+- SystemEnvTab: '자동 로그아웃 (분)' 칸 삭제, Clock 아이콘 import 삭제
+- appSettings: getAutoLogoutMinutes/setAutoLogoutMinutes 삭제, useSystemSettingsData·mockApi systemPreferences.autoLogoutMinutes 삭제
+- operationBusy(작업 중 이탈 막기)는 그대로
+- 버전 1.1.376
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
