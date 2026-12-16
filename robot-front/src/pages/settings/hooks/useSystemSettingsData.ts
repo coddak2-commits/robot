@@ -102,6 +102,9 @@ export function useSystemSettingsData() {
     default_ovl: 100, auto_clear_error: true, min_weaving_distance: 50,
     collision_detection_enabled: true,
   });
+  // [v1.1.377] 로봇 탭 값을 코어에서 받아왔는지. 못 받아오면 위 기본값(툴 0 등)이 화면에 남는데,
+  // 그대로 저장하면 DB 가 기본값으로 바뀌므로 'ok' 일 때만 저장한다.
+  const [robotSettingsLoad, setRobotSettingsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [robotError, setRobotError] = useState<RobotErrorData | null>(null);
   const [loadingError, setLoadingError] = useState(false);
   const [resettingError, setResettingError] = useState(false);
@@ -142,11 +145,14 @@ export function useSystemSettingsData() {
     }
   };
   const fetchRobotCoordSettings = async () => {
+    setRobotSettingsLoad('loading');
     try {
       const settings = await getRobotSettings();
       setRobotCoordSettings(settings);
+      setRobotSettingsLoad('ok');
     } catch (error) {
       console.error('Failed to fetch robot coord settings:', error);
+      setRobotSettingsLoad('error');
     }
   };
   const fetchTouchSensingSettings = async () => {
@@ -322,7 +328,9 @@ export function useSystemSettingsData() {
         try { await mockUpdateSystemConfig(config); }
         catch (error) { console.error('Failed to save mock config:', error); errors.push('시스템 설정'); }
       }
-      if (activeTab === 'robot') {
+      if (activeTab === 'robot' && robotSettingsLoad !== 'ok') {
+        errors.push('로봇 좌표계 설정(저장된 값을 불러오지 못해 저장하지 않음)');
+      } else if (activeTab === 'robot') {
         try {
           const updated = await updateRobotSettings(robotCoordSettings);
           setRobotCoordSettings(updated);
@@ -355,6 +363,7 @@ export function useSystemSettingsData() {
     versionInfo, updateCheck, updateStatus, systemInfo,
     checkingUpdate, updating,
     robotCoordSettings, setRobotCoordSettings,
+    robotSettingsLoad, fetchRobotCoordSettings,
     robotError, loadingError, resettingError,
     robotConnected,
     touchSensingSettings, setTouchSensingSettings,

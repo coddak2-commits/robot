@@ -9,6 +9,9 @@ import { SdkCoordinateSection_SdkCoordinateSection as SdkCoordinateSection } fro
 interface RobotSettingsTabProps {
   robotCoordSettings: RobotSettingsData;
   setRobotCoordSettings: React.Dispatch<React.SetStateAction<RobotSettingsData>>;
+  // [v1.1.377] 코어에서 값을 받아왔는지. 'ok' 가 아니면 안내를 띄우고 바꾸기·저장을 막는다
+  robotSettingsLoad?: 'loading' | 'ok' | 'error';
+  onReloadRobotSettings?: () => void;
   robotError: RobotErrorData | null;
   loadingError: boolean;
   resettingError: boolean;
@@ -18,27 +21,53 @@ interface RobotSettingsTabProps {
 const RobotSettingsTab: React.FC<RobotSettingsTabProps> = ({
   robotCoordSettings,
   setRobotCoordSettings,
+  robotSettingsLoad = 'ok',
+  onReloadRobotSettings,
   robotError,
   loadingError,
   resettingError,
   onFetchRobotError,
   onResetError,
 }) => {
+  const settingsReady = robotSettingsLoad === 'ok';
   return (
     <div className="p-6">
       <h2 className="text-xl font-semibold text-white flex items-center gap-2 mb-6">
         <Cpu className="w-6 h-6 text-cyan-400" />
         로봇 기본 설정
       </h2>
+      {robotSettingsLoad === 'loading' && (
+        <div className="mb-6 rounded-xl p-4 border bg-gray-800/50 border-gray-700 text-gray-300 text-sm">
+          저장된 로봇 설정을 불러오는 중입니다...
+        </div>
+      )}
+      {robotSettingsLoad === 'error' && (
+        <div className="mb-6 rounded-xl p-4 border bg-red-500/10 border-red-500/30 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-red-300 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            로봇 설정을 불러오지 못했습니다. 지금 보이는 값은 실제 값이 아니라서 바꾸거나 저장할 수 없습니다.
+          </div>
+          {onReloadRobotSettings && (
+            <button
+              onClick={onReloadRobotSettings}
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white text-sm flex items-center gap-1 flex-shrink-0"
+            >
+              <RefreshCw className="w-4 h-4" />
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-4">
           <SettingsToggleRow
             label="충돌 감지"
             description="켜짐: 중간 감도 / 꺼짐: 최소 감도 (완전 비활성화 아님)"
             enabled={robotCoordSettings.collision_detection_enabled}
-            onChange={enabled =>
-              setRobotCoordSettings(prev => ({ ...prev, collision_detection_enabled: enabled }))
-            }
+            onChange={enabled => {
+              if (!settingsReady) return;
+              setRobotCoordSettings(prev => ({ ...prev, collision_detection_enabled: enabled }));
+            }}
           />
         </div>
       </div>
@@ -149,7 +178,9 @@ const RobotSettingsTab: React.FC<RobotSettingsTabProps> = ({
             <input
               type="checkbox"
               checked={robotCoordSettings.auto_clear_error}
+              disabled={!settingsReady}
               onChange={e => {
+                if (!settingsReady) return;
                 const newValue = e.target.checked;
                 setRobotCoordSettings(prev => ({ ...prev, auto_clear_error: newValue }));
                 updateRobotSettings({ auto_clear_error: newValue }).catch(console.error);

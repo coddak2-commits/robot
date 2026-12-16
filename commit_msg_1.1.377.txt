@@ -1,0 +1,8 @@
+v1.1.377: 설정 로봇 탭 값 조회 실패 시 저장 막기
+
+- useSystemSettingsData: robotSettingsLoad(loading/ok/error), fetchRobotCoordSettings 결과로 설정, handleSaveConfig 는 ok 일 때만 로봇 설정 저장
+- settings/index.tsx: 로봇 탭에서 ok 가 아니면 저장 버튼 비활성, 다시 불러오기 함수 전달
+- RobotSettingsTab: 불러오는 중/실패 안내, 실패 시 [다시 불러오기], 충돌 감지·에러 자동 초기화 토글 막기
+- 버전 1.1.377
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
