@@ -53,7 +53,7 @@ const RobotSettingsTab: React.FC<RobotSettingsTabProps> = ({
         <p className="text-gray-400 text-sm mb-4">
           현장 로봇의 도구/사용자 좌표계가 다를 경우 설정하세요. (예: toolcoord3 사용 시 → Tool: 3)
         </p>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-gray-400 text-sm mb-2 font-medium">
               도구좌표계 (Tool)
@@ -92,38 +92,7 @@ const RobotSettingsTab: React.FC<RobotSettingsTabProps> = ({
             />
             <p className="text-xs text-gray-500 mt-1">0~14</p>
           </div>
-          <div>
-            <label className="block text-gray-400 text-sm mb-2 font-medium">기본 속도 (%)</label>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              value={robotCoordSettings.default_vel}
-              onChange={e =>
-                setRobotCoordSettings(prev => ({
-                  ...prev,
-                  default_vel: parseFloat(e.target.value) || 0,
-                }))
-              }
-              className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl text-white focus:border-orange-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-gray-400 text-sm mb-2 font-medium">기본 가속도 (%)</label>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              value={robotCoordSettings.default_acc}
-              onChange={e =>
-                setRobotCoordSettings(prev => ({
-                  ...prev,
-                  default_acc: parseFloat(e.target.value) || 0,
-                }))
-              }
-              className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl text-white focus:border-orange-500 focus:outline-none"
-            />
-          </div>
+          {/* [v1.1.374] 기본 속도·기본 가속도 칸 삭제: 코어·화면 어디에서도 안 읽는 값(DB 에만 저장됨). 저장 시 불러온 값 그대로 보냄 */}
           <div>
             <label className="block text-gray-400 text-sm mb-2 font-medium">
               기본 오버라이드 (%)

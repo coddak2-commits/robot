@@ -1,0 +1,7 @@
+v1.1.374: 설정 좌표계 설정에서 안 쓰는 기본 속도·기본 가속도 칸 삭제
+
+- RobotSettingsTab: default_vel/default_acc 입력 삭제(코어·robot-back·화면 어디서도 이동에 안 씀, DB robot_settings 에만 저장). 저장 시 불러온 값 그대로 전송, DB 칸 유지
+- 좌표계 설정 줄 md:grid-cols-5 -> 3 (Tool, User, 오버라이드)
+- 버전 1.1.374
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
