@@ -1,0 +1,8 @@
+v1.1.372: 펜던트 용접 시작 버튼 두 번 눌림 막기
+
+- pendant/index.tsx: startingRef·starting 상태. startWithGapLookup 이 누르는 즉시 잠그고 끝나면 푼다(본문은 runStartWithGapLookup)
+- 준비 중(카메라 촬영·gap 조회) 시작·터치센싱·용접 계속 버튼 비활성, 시작 버튼 글자 '준비 중...'
+- operationBusy 에 starting 포함(준비 중 메뉴·로그아웃 막기)
+- 버전 1.1.372
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

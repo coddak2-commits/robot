@@ -264,8 +264,13 @@ const PendantInner: React.FC = () => {
   useEffect(() => {
     if (currentJobId != null) writeLastJobId(currentJobId);
   }, [currentJobId]);
+  // [v1.1.372] 용접 시작 버튼 두 번 눌림 막기 (11-17 15:48 두 번 시작). 카메라 촬영·gap 조회 동안은
+  // isWelding 이 아직 false 라 버튼이 살아 있었다. 누르는 즉시 잠그고, 용접이 끝나거나 실패하면 푼다.
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
   // [v1.1.307] 용접·터치센싱 중에는 메뉴·로그아웃으로 나가지 못하게 한다.
-  const operationBusy = isWelding || isTouchSensing;
+  // [v1.1.372] 용접 시작 준비(카메라 촬영·gap 조회) 중도 포함.
+  const operationBusy = isWelding || isTouchSensing || starting;
   useEffect(() => {
     setOperationBusy(operationBusy);
   }, [operationBusy]);
@@ -546,6 +551,17 @@ const PendantInner: React.FC = () => {
   };
 
   const startWithGapLookup = async () => {
+    if (isWelding || isRobotMoving || startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      await runStartWithGapLookup();
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  };
+  const runStartWithGapLookup = async () => {
     if (isWelding || isRobotMoving) return;
     // [v1.1.307] 실제 용접은 터치 보정이 있어야 시작한다 (화면을 나갔다 오면 보정값이 없다).
     if (!dryRun) {
@@ -1083,25 +1099,25 @@ const PendantInner: React.FC = () => {
           hideSummary
         />
         {/* [v1.1.220] 펜던트에도 터치센싱 버튼 추가. 훅에는 이미 있었는데 화면에만 없었다. */}
-        <button onClick={handleStartTouchSensing} disabled={isWelding || isTouchSensing || isRobotMoving}
+        <button onClick={handleStartTouchSensing} disabled={isWelding || isTouchSensing || isRobotMoving || starting}
           style={{
             padding: '20px 14px', fontSize: 18, fontWeight: 'bold',
-            background: isWelding || isTouchSensing || isRobotMoving ? '#334155' : '#7c3aed', color: '#fff', border: 'none',
-            borderRadius: 8, cursor: isWelding || isTouchSensing || isRobotMoving ? 'not-allowed' : 'pointer',
+            background: isWelding || isTouchSensing || isRobotMoving || starting ? '#334155' : '#7c3aed', color: '#fff', border: 'none',
+            borderRadius: 8, cursor: isWelding || isTouchSensing || isRobotMoving || starting ? 'not-allowed' : 'pointer',
           }}
         >{isTouchSensing ? '터치센싱 중...' : '터치센싱'}</button>
-        <button onClick={startWithGapLookup} disabled={isWelding || isRobotMoving}
+        <button onClick={startWithGapLookup} disabled={isWelding || isRobotMoving || starting}
           style={{
             padding: '20px 14px', fontSize: 18, fontWeight: 'bold',
-            background: isWelding || isRobotMoving ? '#334155' : (dryRun ? '#2b7ae6' : '#0a5'), color: '#fff', border: 'none',
-            borderRadius: 8, cursor: isWelding || isRobotMoving ? 'not-allowed' : 'pointer',
+            background: isWelding || isRobotMoving || starting ? '#334155' : (dryRun ? '#2b7ae6' : '#0a5'), color: '#fff', border: 'none',
+            borderRadius: 8, cursor: isWelding || isRobotMoving || starting ? 'not-allowed' : 'pointer',
           }}
-        >{dryRun ? '경로 확인 시작' : '용접 시작'}</button>
-        <button onClick={handleContinueWelding} disabled={isWelding || isRobotMoving}
+        >{starting && !isWelding ? '준비 중...' : (dryRun ? '경로 확인 시작' : '용접 시작')}</button>
+        <button onClick={handleContinueWelding} disabled={isWelding || isRobotMoving || starting}
           style={{
             padding: '20px 14px', fontSize: 18, fontWeight: 'bold',
-            background: isWelding || isRobotMoving ? '#334155' : '#2b7ae6', color: '#fff', border: 'none',
-            borderRadius: 8, cursor: isWelding || isRobotMoving ? 'not-allowed' : 'pointer',
+            background: isWelding || isRobotMoving || starting ? '#334155' : '#2b7ae6', color: '#fff', border: 'none',
+            borderRadius: 8, cursor: isWelding || isRobotMoving || starting ? 'not-allowed' : 'pointer',
           }}
         >용접 계속</button>
       </div>
