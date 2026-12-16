@@ -233,6 +233,7 @@ export function CellSelectionCore({
     showAlert,
   });
   const {
+    isStartingWelding,
     handleStartWelding,
     handleStartWeldingTest,
     handleContinueWelding,
@@ -423,9 +424,10 @@ export function CellSelectionCore({
     if (currentJobId != null) writeLastJobId(currentJobId);
   }, [currentJobId]);
   // [v1.1.307] 용접·터치센싱·아크 테스트 중에는 메뉴·로그아웃·관리자 버튼으로 나가지 못하게 한다.
+  // [v1.1.373] 용접 시작 준비(카메라 촬영) 중도 포함.
   useEffect(() => {
-    setOperationBusy(isWelding || isTouchSensing || isArcTesting);
-  }, [isWelding, isTouchSensing, isArcTesting]);
+    setOperationBusy(isWelding || isTouchSensing || isArcTesting || isStartingWelding);
+  }, [isWelding, isTouchSensing, isArcTesting, isStartingWelding]);
   useEffect(() => () => setOperationBusy(false), []);
   useEffect(() => {
     if (propSelectedHeight !== undefined) setSelectedHeight(propSelectedHeight);
@@ -704,6 +706,7 @@ export function CellSelectionCore({
                     dryRunMode={dryRunMode}
                     currentPointIndex={currentPointIndex}
                     currentPointTotal={currentPointTotal}
+                    isStartingWelding={isStartingWelding}
                     savedPointsCount={savedPointsCount}
                     isSavingJob={isSavingJob}
                     onSelectPoint={setSelectedPointId}

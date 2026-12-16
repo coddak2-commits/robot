@@ -22,6 +22,8 @@ export interface TeachingTabContentProps {
   currentPointIndex: number;
   // [v1.1.371] 용접 중 실행 순서 전체 개수(2패스 포함). 0 이면 저장 포인트 수로 표시
   currentPointTotal?: number;
+  // [v1.1.373] 용접 시작을 눌러 준비 중(카메라 촬영 등)일 때 true. 실행 버튼을 잠근다
+  isStartingWelding?: boolean;
   savedPointsCount: number;
   isSavingJob: boolean;
   onSelectPoint: (id: string | null) => void;
@@ -104,9 +106,10 @@ export function TeachingTabContent({
   onApplyParamsToAll,
   onReorderPoints,
   onGlobalEmergencyStop,
+  isStartingWelding = false,
 }: TeachingTabContentProps) {
   const { show: showAlert } = useAlert();
-  const isRunning = isRobotMoving || isWelding || isTouchSensing;
+  const isRunning = isRobotMoving || isWelding || isTouchSensing || isStartingWelding;
   const savedPoints = teachingPoints.filter(pt => pt.id !== 'home' && pt.isSaved);
   const { isAdmin } = useGapAuth();
   const handleClearAllPoints = () => {

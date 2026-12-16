@@ -2,7 +2,7 @@ import { TeachingPoint, WeaveParams, PartWeldEnabled, SecondPassSettings } from 
 import { RealtimeRobotStatus, emergencyStop } from '../../../lib';
 import { createLogger } from '../../../lib';
 import { autoCaptureBeforeWeld, collectPointGaps } from '../../../lib/cameraApi';
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { getBlockPointIds, getPartConditionPointIds, getPartConditionPointId, findPartsWithoutTouch, touchRequiredMessage } from '..';
 import { TouchSensingOptions, TouchSensingResult, WeldingStartOptions, WeldingResult, ClosestCenterlineResult, UseWeldingOperationsReturn } from './weldingCore';
 
@@ -83,7 +83,11 @@ export function useWeldingHandlers({
   clearTrackingPath,
   wsClearPathHistory,
 }: UseWeldingHandlersProps) {
-  const handleStartWelding = useCallback(async () => {
+  // [v1.1.373] 용접 시작 버튼 두 번 눌림 막기 (펜던트 1.1.372 와 같은 방식). 카메라 촬영 동안은
+  // isWelding 이 아직 false 라 버튼이 살아 있었다. 누르는 즉시 잠그고, 용접이 끝나거나 실패하면 푼다.
+  const startingRef = useRef(false);
+  const [isStartingWelding, setIsStartingWelding] = useState(false);
+  const runStartWelding = useCallback(async () => {
     const isActualWelding = !(simulationMode || dryRunMode);
     // [v1.1.307] 자동 터치센싱을 안 쓰는 실제 용접은 터치 보정이 있어야 시작한다.
     if (isActualWelding && !autoTouchSensing) {
@@ -178,6 +182,17 @@ export function useWeldingHandlers({
     stopTracking,
     clearTrackingPath,
   ]);
+  const handleStartWelding = useCallback(async () => {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setIsStartingWelding(true);
+    try {
+      await runStartWelding();
+    } finally {
+      startingRef.current = false;
+      setIsStartingWelding(false);
+    }
+  }, [runStartWelding]);
   const handleContinueWelding = useCallback(async () => {
     if (!teachingRobotState?.tcp || teachingRobotState.tcp.length < 3) {
       showAlert('로봇 TCP 위치를 가져올 수 없습니다.', { type: 'error' });
@@ -391,6 +406,7 @@ export function useWeldingHandlers({
     clearTrackingPath,
   ]);
   return {
+    isStartingWelding,
     handleStartWelding,
     handleStartWeldingTest,
     handleContinueWelding,
