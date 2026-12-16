@@ -1,110 +1,92 @@
-# FR3-WMS 갭 기반 용접 파라미터 시스템
+# FR3-WMS U셀 용접 자동화 (VoT)
 
-## ⚠️ 세션 시작 시 필수 확인 (2026-09-11 사고 이후)
+2026-12-17 갱신 (앱 1.1.376 기준). 지금 상태·남은 일은 `HANDOFF.md`, 버전별 상세·결정 기록은 claude.ai 프로젝트 "협동 로봇" 문서(`claude/handoff_*.md` 등).
 
-- **빌드/릴리즈 전에 반드시 확인**: `git status`, `git rev-parse HEAD`, `git rev-parse origin/main`. HEAD가 origin/main과 다르면 원인 파악 전까지 릴리즈 금지.
-- **코드 수정 후에는 반드시 `git add` + `git commit`.** 디스크만 고치고 커밋 안 하는 것 절대 금지.
-- **사고 경위**: v1.1.96→v1.1.34 롤백을 git 명령이 아니라 파일 직접 덮어쓰기로 처리한 뒤, 그 이후로 `main`에 `git commit`을 한 번도 하지 않음. 그런데도 릴리즈 스크립트는 계속 버전 태그만 새로 만들어서(v1.1.75~v1.1.116) 전부 실제로는 같은 옛날 커밋(`16db3dd`, v1.1.74)에 태그만 붙은 상태였음. 즉 디스크 코드와 git 히스토리/배포 버전이 수개월간 분리되어 있었음.
-- **실제 피해**: 이 분리 때문에 `WELD_BATCH_SPEED_SCALE_VERTICAL/HORIZONTAL`(배치 용접 이동속도 보정 계수, v1.1.45~71에서 추가된 안전장치)이 실제 실행 코드에서 빠진 채 배포됐고, 2026-09-11 실제 용접 중 이동 속도가 의도보다 3~6배 빨라져 비상정지 3회 + 용접 불량(스패터/미용착) 발생.
-- **복구 방식**: 2026-09-11, `main`을 디스크에 남아있던 실제 작업 내용(96번 롤백 이후~오늘까지, backup-diverged-2026-09-11 브랜치와 동일)으로 유지하고, 여기에 빠져있던 `WELD_BATCH_SPEED_SCALE_VERTICAL/HORIZONTAL`만 되찾아 추가하는 방식으로 복구함(`robot_core_all.cpp`의 `/welding/batch-move` 핸들러, `firstPt.value("speed", ...)` 직후). git에 실제로 기록된 마지막 지점(v1.1.74, 커밋 `16db3dd`)은 태그로 안전하게 남아있으므로, 문제가 생기면 언제든 `git reset --hard v1.1.74`로 되돌릴 수 있음.
-- 터치센싱 동일좌표 스킵 로직(`touchSensing.ts`의 `isSameTcpPosition`/`samePositionAsPrev`)은 실제 로봇 충돌 원인이었고, 2026-09-11 세션에서 "접근 오프셋 이동만 생략, 정확 위치 이동은 항상 실행"하도록 수정됨. 이 스킵 로직 자체를 없애는 방향으로 더 손대지 말 것.
+## 반드시 지킬 것
 
-## 프로젝트 경로 / 저장소
-- 로컬: `C:\Users\D113964\Desktop\git\robot`
-- GitHub: https://github.com/coddak2-commits/robot (private)
+- **빌드/릴리즈 전 확인**: `git status`, `git rev-parse HEAD`, `git rev-parse origin/main`. HEAD 가 origin/main 과 다르면 원인 파악 전까지 릴리즈 금지.
+- **수정 후 반드시 커밋**: `git add -A` → `git commit -F commit_msg_1.1.X.txt` → `git push` → `.\release.ps1 ...`. 디스크만 고치고 커밋 안 하는 것 금지.
+  - 2026-09-11 사고: 롤백을 git 이 아니라 파일 덮어쓰기로 한 뒤 몇 달간 커밋 없이 태그만 새로 붙여, 배포본에서 `WELD_BATCH_SPEED_SCALE_VERTICAL/HORIZONTAL`(배치 용접 속도 보정)이 빠짐 → 실제 용접 중 이동이 3~6배 빨라져 비상정지 3회·용접 불량. 마지막으로 git 에 제대로 기록된 지점은 태그 v1.1.74(`16db3dd`).
+- **터치센싱 동일좌표 스킵 로직**(`touchSensing.ts` 의 `isSameTcpPosition`/`samePositionAsPrev`)은 없애지 말 것. 실제 충돌 원인이었고 2026-09-11 에 "접근 오프셋 이동만 생략, 정확 위치 이동은 항상 실행"으로 고침.
+- **Fairino WebApp 툴 좌표 3번 값 건드리지 말 것** (토치 TCP 8.634 / 204.057 / 298.694 / 0 / 0 / 0).
+- **노트북과 펜던트 동시 운전 금지** (제어기 한 대).
+- **버전 번호는 추측하지 말고 파일에서 확인.**
+- **파일 수정 절차(Claude)**: stage → CRLF·BOM 그대로 편집 → commit_files → 다시 stage 해서 대조. 오래된 복사본에 패치하면 이전 변경이 날아감(1.1.232 의 touch_offset_depth_z 를 두 번 날린 적 있음).
+- 코드 수정은 사용자 승인 뒤에. 한 번에 한 주제.
 
-## 스택 & 포트
-- robot-core (C++, Fairino SDK): 8080 (HTTP), 5555/5556 (ZMQ)
-- robot-back (FastAPI): 8000
-- robot-front (React): 3000
-- MariaDB 11.4 (DB: robot_welding)
-- Node.js, Python 3.12.10, Git 설치됨
+## 버전 올리기·릴리즈
 
-## 계정
-- admin / 1234 (SHA-256 통합)
+- 버전 3곳을 같은 값으로:
+  - `robot-front/src/lib/index.ts` `APP_VERSION`
+  - `installer.iss` `MyAppVersion`
+  - `robot-core/src/robot_core_all.cpp` `APP_VERSION_STRING`
+- 레포 맨 위에 `release_notes_1.1.X.txt`(UTF-8 BOM, CRLF), `commit_msg_1.1.X.txt`(CRLF, 끝에 Co-Authored-By 줄)
+- 릴리즈(사무실 PC PowerShell): `.\release.ps1 -Version 1.1.X -NotesFile release_notes_1.1.X.txt`
+  - robot-core 빌드 → robot-front 빌드 → Inno Setup → SHA256 → GitHub Release. 노트북은 앱 자동 업데이트로 받음
+  - 태그가 남아 있으면 `gh release delete v1.1.X --yes --cleanup-tag` 후 다시
+- 펜던트 묶음(릴리즈 뒤): `dist\pendant\pendant-update-1.1.X.tar.gz` 안에 `pendant-update-1.1.X/`
+  - `www/` = robot-front/build 의 asset-manifest.json, index.html, static/css/main.*.css, static/js/main.*.js, main.*.js.LICENSE.txt (.map 제외)
+  - `robot-core/src/robot_core_all.cpp`, `robot-core/include/robot_core_all.h`
+  - 펜던트에서 설정 > 업데이트 > 'USB 업데이트 (펜던트)'로 설치(USB 맨 위에 파일). 누적이라 최신 하나만 넣으면 됨
+  - 이 버튼은 www + 코어만 바꿈. robot-back 은 `dist\pendant\robot-back-pendant.tar.gz` 따로
+- DB 를 바꾸는 변경이면 `database/migrations/` 에 번호 붙여 추가, 각 기계 DB 에 먼저 반영, `database/DB_STATE.md` 갱신 (마지막 표 추가는 1.1.343 `app_state`, 코어가 켜질 때 자동 생성. 021 은 수직 gap 1~6 데이터 행)
 
-## 버전 배포 상태
-- 1.1.30: 빌드/릴리즈 완료, 노트북(현장) 배포까지 완료
+## PowerShell·DB 주의
 
-## 서버 실행
-- Robot Core: `cd robot-core\build-unity && .\robot_core.exe`
-- FastAPI: `cd robot-back && .\venv\Scripts\Activate.ps1 && $env:PYTHONPATH="" && python main.py`
-- React: `cd robot-front && npm start`
+- 명령은 PowerShell 기준, `&&` 쓰지 말고 줄을 나눔(앞 명령 실패해도 진행돼 stale 빌드가 배포된 적 있음)
+- `.bat` 는 탐색기 더블클릭 말고 PowerShell 에서 `cd` 후 `.\xxx.bat` (에러 나면 창이 바로 닫힘)
+- `<` 리다이렉션 불가. mysql 은 `-e` 로 넘기고 비밀번호는 `-p` 대화형. SQL 은 PowerShell 이 아니라 MariaDB 프롬프트 안에서
+- mysqldump 는 `>` 대신 `--result-file=` (`>` 는 UTF-16 으로 저장돼 한글이 깨짐)
+- 작업 목록이 비어 보이면 DB 연결부터 의심 (`/teaching/jobs` 는 DB 가 끊겨도 200 + 빈 배열)
 
-## 완료 작업 (최근 세션 기준)
+## 구성
 
-### 인프라
-- VC++ 재배포 최신판 설치 (Robot Core 실행 위해 필수)
-- Chocolatey, CMake, Ninja, VS2022 Build Tools 설치
-- MariaDB teaching_jobs/teaching_points 테이블 신규 생성 (`database/teaching_schema.sql`)
-- 인증 시스템 통일: robot-back의 security.py를 SHA-256으로 변경, DB 컬럼명 rename (full_name→name, is_active→active, last_login_at→last_login), Login.tsx가 두 백엔드 토큰 동시 획득
+| 폴더 | 내용 | 포트 |
+|---|---|---|
+| `robot-core` | C++ (Fairino SDK). HTTP 서버가 robot-front 빌드도 같이 서빙 | 8080 HTTP, ZMQ 5555/5556 (펜던트는 5557/5558) |
+| `robot-back` | FastAPI. gap 파라미터 조회(`app/api/params.py`, `app/utils/interpolation.py`) | 8000 |
+| `robot-front` | React/TypeScript | 개발 시 3000 |
+| `database` | 스키마, 마이그레이션 001~022, `DB_STATE.md` | MariaDB 3306, DB `robot_welding` |
 
-### 프론트 - 팬던트 (/pendant)
-- 파트별 gap 세그먼트 6개 (1-2, 2-3, 4-6, 7-8, 8-9, 10-12) - 캔버스 위 오버레이, 좌표 offset 세밀 조정 완료
-- 숫자 클릭 시 커스텀 숫자 키패드 팝업 (팬던트 환경 대응)
-- +/- 버튼은 1씩 증가, 0~6 클램프
-- 파트별 "패스" 체크박스 4개 (cell-selection과 같은 초록 pill 스타일, U-셀 안쪽 배치)
-- 우측 세로 도크: Dry Run 토글 + 용접시작/계속/비상정지
-- Dry Run ON 시 상단 큰 배지 + 시작 버튼 색상 변경
-- 포인트 클릭 → 티칭 팝업 (현재 위치 저장 / 여기로 이동)
-- 우상단 로그아웃 버튼 + 에러 리셋 버튼 (에러 있을 때만)
-- 로그아웃 → /login?redirect=/pendant 자동 복귀
+- 로봇 Fairino FR3 (제어기 192.168.58.2, WebApp v3.9.8 / CTL V3.9.35-QX). 용접기 MEGMEET Dex2 500M (아날로그 DB25, 시너직)
+- Windows 빌드: robot-core 는 VS2022 `build_unity.bat`, SDK `fairino-cpp-sdk-main/windows/libfairino`. 펜던트(리눅스)는 같은 소스를 펜던트에서 `build_linux.sh` 로 빌드(SDK arm3588)
 
-### 프론트 - 용접 파라미터 자동 조회
-- 팬던트 용접 시작 시: 파트별 대표 gap → paramApi.lookup(FastAPI) → current/voltage/speed 자동 세팅 → startWelding
-- PART_GAP_MAP: 파트1=P4, 파트2=P2, 파트3=P10, 파트4=P8
+## 기계
 
-### 프론트 - Cell-selection
-- 좌상단에 현재 작업명 표시 (티칭/작업내역 탭 좌측)
-- 이동 속도 UI는 admin만 노출
-- 좌측 관리자 버튼 → /settings 이동 (구현 예정 팝업 제거)
-- 정밀 조정 → 와이어 조정으로 이름 변경
-- 삭제 확인 팝업 중복 제거 (하나만)
-- 저장 시 이름 입력 프롬프트 즉시 뜸
+| 기계 | 용도 | 비고 |
+|---|---|---|
+| 사무실 PC (D113964) | 빌드·릴리즈 전용, 레포 `C:\Users\D113964\Desktop\git\robot` | 보안상 USB 못 꽂음, zip 메일 불가. 파일은 구글 드라이브 → 노트북 → USB |
+| 노트북 (Administrator) | 현장 운전·USB 작업 | MariaDB 12.2 서버(12.3 도 깔려 있지만 안 씀). 자동 업데이트 |
+| 펜던트 A·B | 현장 운전(작업자는 펜던트만 씀) | Fairino 정품 FR-HMI, RK3588 Debian 11, IP 192.168.58.77, 인터넷 없음. `~/vot` 에 코어·robot-back·www, 서비스 `vot-core`·`vot-back`, MariaDB 10.5. B 는 A 복제(`dist\pendant\pendant-clone\`) |
 
-### 프론트 - 공통
-- 캔버스 하이라이트: 용접 진행 중 currentPointIndex 포인트에 초록 원+애니메이션 링 (WeldPointsLayer 공용 컴포넌트)
-- Layout 우측 상단 fixed로 로그아웃 버튼 (모든 페이지)
-- 메인 메뉴에 "승격 요청" 카드 추가
+- 기계마다 DB 가 따로다. 덮어쓰면 병합이 아니라 한쪽을 버리는 것
+- 펜던트는 DB 자동 백업(하루 첫 코어 시작 1분 뒤, `~/vot/db-backup` 10개), 설정 > 업데이트에서 USB 백업·복원
+- 펜던트 USB 작업 명령 끝에는 항상 `cd ~ && sync && sudo umount /mnt/usb`
+- 펜던트 운용 상세(경로, 서비스, 수동 업데이트, 복제, 자주 난 문제): 프로젝트 문서 `claude/pendant-fr-hmi.md`
 
-### 프론트 - 라우트 권한
-- admin 전용: /settings/*, /gap/params, /gap/promotions
-- admin+operator: /cell-selection, /jobs, /robot-control, /gap/gap-input, /gap/wire-inching, /pendant
-- 모두: /dashboard
-- 백엔드 API 인증은 이미 잘 되어있음 (require_admin/operator/get_current_user 데코레이터)
+## 용접 구성 (4파트, 수평 먼저)
 
-## 미결 사항
-
-### 최우선: Robot Core 재빌드
-- 소스 수정 완료: robot_core_all.cpp line 2962에 PATCH 추가
-- 재빌드되면: 이름 수정 등 PATCH API 정상 동작
-- 막힌 곳: visualstudio2022-workload-vctools 설치 시 회사 방화벽으로 go.microsoft.com 차단
-- 해결책: 회사 IT에 방화벽 예외 요청 (go.microsoft.com, download.microsoft.com, download.visualstudio.microsoft.com) 또는 집에서 오프라인 layout 다운로드 후 USB 이동
-- 재빌드 명령: `cd robot-core && .\build_unity.bat`
-
-### 설정 - 로봇 설정 탭: 최대 속도 / 안전구역 미구현
-- 충돌 감지는 연결 완료: `robot_settings` 테이블에 `collision_detection_enabled` 컬럼 추가됨, `PUT /robot_sdk/settings` 핸들러(`robot_core_all.cpp:5436-5453`)가 변경 시 `robotService.setCollisionDetection()` → SDK `SetAnticollision`(`robot_core_all.cpp:724-730`) 호출. 프론트 `robot-front/src/pages/settings/components/index.tsx:323-330`에 토글 연결됨. 기본 속도/기본 가속도 중복 가짜 필드도 제거됨.
-- 최대 속도 / 안전구역 활성화는 여전히 미구현: `PUT /robot_sdk/settings` 핸들러에 해당 필드 없음, 프론트에도 UI 없음(제거된 상태).
-  - 최대 속도: DB 컬럼 추가는 쉬우나, 실제로 로봇 속도를 제한하려면 MoveL/SetSpeed 호출 전 clamp 로직을 추가해야 의미가 생김.
-  - 안전구역: Fairino SDK에 "구역" 개념 자체가 없음(가장 가까운 게 조인트 소프트리밋 `SetLimitPositive`/`SetLimitNegative`, `robot.h:1041/1048`). 사실상 신규 기능.
-
-### 실제 로봇 관련
-- FR3 실물 연결 테스트 (192.168.58.2)
-- welding_params 시드 실측값 갱신
-- Robot Core /robot_sdk/realtime 60초 timeout 이슈 (실물 미연결 상태)
-- 로봇 없이는 티칭·시뮬레이션·하이라이트 검증 불가 (batchMoveL이 실제 로봇 명령)
-
-### 옵션
-- 하루 요약 이메일
-- 작업 완료 서명
-- 관리자 페이지에 사용자 관리 신규 (계정 추가/삭제/비번 재설정/역할 변경)
-- 티칭 시 토치 자세 UI 사용 여부 확인 후 유지/제거 (팬던트에선 이미 제거)
+- 순서: [P4,P5,P6] 수평 좌 → [P3,P2,P1] 수직 좌 → [P10,P11,P12] 수평 우 → [P9,P8,P7] 수직 우
+- 수평 2패스(체크박스, DB 없이 화면 값): 1패스 → 같은 쪽 수직 → 2패스(홈 경유)
+- 파트 조건은 그 파트 첫 포인트에서 읽힘. 펜던트는 용접 시작 때 gap 으로 DB 조회해 파트 전체에 덮어씀
+  - gap 박스: 수평 4-6(P4 저장), 10-12(P10 저장), 수직 1-3(P2 저장), 7-9(P8 저장). 0~6 정수
+- 위빙은 전부 평면 삼각파. 아크 트래킹은 수직 파트만
+- 속도: 용접 구간 = 포인트 cpm, 명령% = (cpm/15)×0.431 × 오버라이드. 용접 사이 이동 40%(`MANUAL_SPEED_FOR_WELD`), 수직 끝 → 홈 팔 접기 35%(`VERTICAL_END_HOME_JOINT_SPEED`), 가속도는 코어에서 100 고정
+- 와이어 스틱아웃 25mm 로 맞추고 터치센싱
 
 ## 주요 코드 위치
-- 팬던트: `robot-front/src/pages/pendant/index.tsx`
-- Cell-selection: `robot-front/src/pages/UcellSelect/index.tsx`
-- Layout: `robot-front/src/components/layout/index.tsx`
-- Router: `robot-front/src/router/index.tsx`
-- Robot Core: `robot-core/src/robot_core_all.cpp`
-- Backend auth: `robot-back/app/api/auth.py`, `robot-back/app/core/security.py`
-- 파트/세그먼트 상수: pendant/index.tsx의 SEGMENTS, PART_CHECKBOXES, PART_GAP_MAP
+
+- 펜던트 화면: `robot-front/src/pages/pendant/index.tsx` (SEGMENTS_4PART, PART_GAP_MAP_4PART, startWithGapLookup)
+- 용접부 선택(셀) 화면: `robot-front/src/pages/UcellSelect/index.tsx`, `hooks/useWeldingHandlers.ts`, `components/TeachingTabContent.tsx`
+- 용접 실행: `robot-front/src/pages/UcellSelect/hooks/weldingCore/weldingExecution.ts`
+- 터치센싱: `.../weldingCore/touchSensing.ts`, 이동·홈 복귀: `.../weldingCore/moveStopCheck.ts`
+- 알람 이름·조치: `robot-front/src/lib/robotAlarmGuide.ts`, 도움말: `robot-front/src/pages/main/HelpModal.tsx`
+- 설정 화면: `robot-front/src/pages/settings/` (USB 업데이트·DB 백업·로그 내보내기)
+- 코어: `robot-core/src/robot_core_all.cpp`, `robot-core/include/robot_core_all.h`
+- 라우트·권한: `robot-front/src/router/index.tsx` (계정은 관리자·작업자만, 펜던트·메뉴 화면은 공통 틀 밖)
+
+## 문서
+
+- `HANDOFF.md`: 지금 상태와 남은 일
+- `docs/`: 2026-09~10 인수인계·분석 기록 (`HANDOFF-2026-09-09.md` 등, 지금 코드와 다른 내용 많음)
+- claude.ai 프로젝트 "협동 로봇": `claude/handoff_2026-12-11.md`(최신 인수인계), `claude/removed-settings.md`(화면에서 뺀 설정), `claude/fairino-error-codes.md`, `claude/pendant-*.md` 등
