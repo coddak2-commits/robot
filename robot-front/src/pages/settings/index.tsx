@@ -27,6 +27,8 @@ const SystemSettings: React.FC = () => {
     setRobotCoordSettings,
     robotSettingsLoad,
     fetchRobotCoordSettings,
+    weldingConfigLoad,
+    fetchTouchSensingSettings,
     robotError,
     loadingError,
     resettingError,
@@ -109,7 +111,11 @@ const SystemSettings: React.FC = () => {
         </div>
         <button
           onClick={handleSaveConfig}
-          disabled={saving || (activeTab === 'robot' && robotSettingsLoad !== 'ok')}
+          disabled={
+            saving ||
+            (activeTab === 'robot' && robotSettingsLoad !== 'ok') ||
+            (activeTab === 'welding' && weldingConfigLoad !== 'ok')
+          }
           className="px-5 py-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:opacity-50 rounded-xl text-white transition touch-manipulation flex items-center gap-2 font-medium"
         >
           <Save className="w-5 h-5" />
@@ -143,6 +149,8 @@ const SystemSettings: React.FC = () => {
           <WeldingDefaultsTab
             touchSensingSettings={touchSensingSettings}
             setTouchSensingSettings={setTouchSensingSettings}
+            weldingConfigLoad={weldingConfigLoad}
+            onReloadWeldingConfig={fetchTouchSensingSettings}
           />
         )}
         {activeTab === 'system' && config && (

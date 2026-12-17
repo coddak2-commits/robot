@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sliders, ChevronRight } from 'lucide-react';
+import { Sliders, ChevronRight, AlertCircle, RefreshCw } from 'lucide-react';
 import type { TouchSensingSettings } from '..';
 import { useNavigate } from 'react-router-dom';
 import { ArcTrackingSection } from './ArcTrackingSection';
@@ -9,13 +9,19 @@ import { SplineMoveSection } from './SplineMoveSection';
 interface WeldingDefaultsTabProps {
   touchSensingSettings: TouchSensingSettings;
   setTouchSensingSettings: React.Dispatch<React.SetStateAction<TouchSensingSettings>>;
+  // [v1.1.378] 코어에서 값을 받아왔는지. 'ok' 가 아니면 안내를 띄우고 바꾸기·저장을 막는다
+  weldingConfigLoad?: 'loading' | 'ok' | 'error';
+  onReloadWeldingConfig?: () => void;
 }
 const WeldingDefaultsTab: React.FC<WeldingDefaultsTabProps> = ({
   touchSensingSettings,
   setTouchSensingSettings,
+  weldingConfigLoad = 'ok',
+  onReloadWeldingConfig,
 }) => {
   const navigate = useNavigate();
   const updateTouch = (field: keyof TouchSensingSettings, value: boolean | number) => {
+    if (weldingConfigLoad !== 'ok') return;
     setTouchSensingSettings(prev => ({ ...prev, [field]: value }));
   };
   return (
@@ -24,6 +30,28 @@ const WeldingDefaultsTab: React.FC<WeldingDefaultsTabProps> = ({
         <Sliders className="w-6 h-6 text-cyan-400" />
         용접 기본 파라미터
       </h2>
+      {weldingConfigLoad === 'loading' && (
+        <div className="mb-6 rounded-xl p-4 border bg-gray-800/50 border-gray-700 text-gray-300 text-sm">
+          저장된 용접 설정을 불러오는 중입니다...
+        </div>
+      )}
+      {weldingConfigLoad === 'error' && (
+        <div className="mb-6 rounded-xl p-4 border bg-red-500/10 border-red-500/30 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-red-300 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            용접 설정을 불러오지 못했습니다. 지금 보이는 값은 실제 값이 아니라서 바꾸거나 저장할 수 없습니다.
+          </div>
+          {onReloadWeldingConfig && (
+            <button
+              onClick={onReloadWeldingConfig}
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white text-sm flex items-center gap-1 flex-shrink-0"
+            >
+              <RefreshCw className="w-4 h-4" />
+              다시 불러오기
+            </button>
+          )}
+        </div>
+      )}
       {}
       <ArcTrackingSection settings={touchSensingSettings} updateTouch={updateTouch} />
       {}

@@ -1,0 +1,8 @@
+v1.1.378: 설정 용접 탭 값 조회 실패 시 저장 막기
+
+- useSystemSettingsData: weldingConfigLoad(loading/ok/error), fetchTouchSensingSettings 결과로 설정, handleSaveConfig 는 ok 일 때만 용접 설정 저장
+- settings/index.tsx: 용접 탭에서 ok 가 아니면 저장 버튼 비활성, 다시 불러오기 함수 전달
+- WeldingDefaultsTab: 불러오는 중/실패 안내, [다시 불러오기], ok 가 아니면 updateTouch 무시(아크 트래킹·스플라인·터치센싱 칸 공통)
+- 버전 1.1.378
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

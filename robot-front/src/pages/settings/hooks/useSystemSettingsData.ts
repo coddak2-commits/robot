@@ -105,6 +105,8 @@ export function useSystemSettingsData() {
   // [v1.1.377] 로봇 탭 값을 코어에서 받아왔는지. 못 받아오면 위 기본값(툴 0 등)이 화면에 남는데,
   // 그대로 저장하면 DB 가 기본값으로 바뀌므로 'ok' 일 때만 저장한다.
   const [robotSettingsLoad, setRobotSettingsLoad] = useState<'loading' | 'ok' | 'error'>('loading');
+  // [v1.1.378] 용접 탭(아크 트래킹·스플라인·터치센싱 설정)도 같은 방식. 못 받아오면 TOUCH_SENSING_DEFAULTS 가 남으므로 'ok' 일 때만 저장
+  const [weldingConfigLoad, setWeldingConfigLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [robotError, setRobotError] = useState<RobotErrorData | null>(null);
   const [loadingError, setLoadingError] = useState(false);
   const [resettingError, setResettingError] = useState(false);
@@ -156,6 +158,7 @@ export function useSystemSettingsData() {
     }
   };
   const fetchTouchSensingSettings = async () => {
+    setWeldingConfigLoad('loading');
     try {
       const cfg = await getWeldingConfig();
       const ts = TOUCH_SENSING_DEFAULTS;
@@ -165,8 +168,10 @@ export function useSystemSettingsData() {
         result[key] = cfgAny[key] ?? ts[key];
       }
       setTouchSensingSettings(result as unknown as TouchSensingSettings);
+      setWeldingConfigLoad('ok');
     } catch (error) {
       console.error('Failed to fetch touch sensing settings:', error);
+      setWeldingConfigLoad('error');
     }
   };
   const fetchRobotError = async () => {
@@ -336,7 +341,9 @@ export function useSystemSettingsData() {
           setRobotCoordSettings(updated);
         } catch (error) { console.error('Failed to save robot coord settings:', error); errors.push('로봇 좌표계 설정'); }
       }
-      if (activeTab === 'welding') {
+      if (activeTab === 'welding' && weldingConfigLoad !== 'ok') {
+        errors.push('용접 설정(저장된 값을 불러오지 못해 저장하지 않음)');
+      } else if (activeTab === 'welding') {
         try {
           await updateWeldingConfig(touchSensingSettings);
         } catch (error) { console.error('Failed to save touch sensing settings:', error); errors.push('터치 센싱 설정'); }
@@ -364,6 +371,7 @@ export function useSystemSettingsData() {
     checkingUpdate, updating,
     robotCoordSettings, setRobotCoordSettings,
     robotSettingsLoad, fetchRobotCoordSettings,
+    weldingConfigLoad, fetchTouchSensingSettings,
     robotError, loadingError, resettingError,
     robotConnected,
     touchSensingSettings, setTouchSensingSettings,
