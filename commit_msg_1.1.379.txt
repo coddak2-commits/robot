@@ -1,0 +1,11 @@
+v1.1.379: 수직 2패스 (시험용)
+
+- UcellSelect: SecondPassSettings.vertical(enabled/left/right/secondPassOnly), DEFAULT_VERTICAL_SECOND_PASS_*, torchBackDirXY(수평면 토치 방향·위치 방향, 툴 없으면 45도)
+- addHorizontalSecondPass -> addSecondPasses: 수평·수직 2패스를 같이 붙임(4파트만), 2패스만은 체크된 쪽 2패스만 실행. 예전 이름은 별칭으로 남김
+- weldingExecution: 수직만 켜도 툴 좌표 읽기, 수평 각도 검사는 수평 2패스만, 수직 2패스 각도 로그·검사(10~80도, 반대쪽이면 거부), 2패스만 확인창·로그에 수직 포함. 수직 끝 -> 수직 2패스 시작은 기존 viaHomeToSecondPass
+- pathFinding: addSecondPasses 로 같은 배열
+- useWeldingOperations: 수직 2패스만도 이미 쓴 터치 보정값 확인 안 함
+- TwoPassControl: kind='vertical' 글·기본값, VerticalTwoPassControl(설정의 vertical 만 한 번에 바꿈). 펜던트·TeachingTabContent 에 추가
+- 버전 1.1.379
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

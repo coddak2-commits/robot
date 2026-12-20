@@ -1,4 +1,4 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, PartWeldEnabled, addHorizontalSecondPass, SecondPassSettings } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, PartWeldEnabled, addSecondPasses, SecondPassSettings } from '../..';
 import { createLogger } from '../../../../lib';
 import { ClosestCenterlineResult } from './weldingCoreTypes';
 
@@ -10,8 +10,8 @@ export const findClosestCenterlinePoint = (
   twoPassHorizontal?: boolean,
   twoPassSettings?: SecondPassSettings,
 ): ClosestCenterlineResult | null => {
-  // [v1.1.285] 실행 경로(executeWelding)와 같은 배열이어야 인덱스가 맞는다.
-  const executableParts = addHorizontalSecondPass(
+  // [v1.1.285] 실행 경로(executeWelding)와 같은 배열이어야 인덱스가 맞는다. [v1.1.379] 수직 2패스 포함.
+  const executableParts = addSecondPasses(
     getExecutableParts(teachingPoints, partWeldEnabled),
     twoPassHorizontal,
     twoPassSettings,

@@ -1,4 +1,4 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addHorizontalSecondPass, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, ToolOffsetXYZ } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ } from '../..';
 import { getToolCoordWithID } from '../../../../lib';
 import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
@@ -661,11 +661,15 @@ export async function executeWelding(
   const partWeldEnabled = options?.partWeldEnabled;
   const twoPassHorizontal = options?.twoPassHorizontal ?? false;
   const twoPassSettings = options?.twoPassSettings ?? DEFAULT_SECOND_PASS_SETTINGS;
+  // [v1.1.379] 수직 2패스(gap 큰 블록 시험용). UcellSelect addSecondPasses 주석 참고.
+  const twoPassVertical = !!twoPassSettings.vertical?.enabled;
+  const isHorizontalPart = (part: { pointIds: readonly string[] }) =>
+    part.pointIds.some(id => ['p4', 'p5', 'p6', 'p10', 'p11', 'p12'].includes(id.toLowerCase()));
   // [v1.1.334] 2패스 위치·뒤로 방향을 포인트마다 계산하려고 툴 좌표를 아크 켜기 전에 읽는다.
   // 3번 시도해도 실패하면 1패스도 시작하지 않는다(1패스만 끝나고 2패스를 못 하는 상황을 막음).
   let secondPassToolOffset: ToolOffsetXYZ | null = null;
-  if (twoPassHorizontal) {
-    const toolId = teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.toolNum ?? 3;
+  if (twoPassHorizontal || twoPassVertical) {
+    const toolId = teachingPoints.find(p => (p.id === 'p4' || p.id === 'p3') && p.isSaved)?.toolNum ?? 3;
     for (let attempt = 1; attempt <= 3 && !secondPassToolOffset; attempt++) {
       try {
         const tc = await getToolCoordWithID(toolId);
@@ -689,8 +693,8 @@ export async function executeWelding(
       return null;
     }
   }
-  // [v1.1.285] 수평 2패스. addHorizontalSecondPass 주석 참고.
-  const executableParts = addHorizontalSecondPass(
+  // [v1.1.285] 수평 2패스. [v1.1.379] 수직 2패스도 같이. addSecondPasses 주석 참고.
+  const executableParts = addSecondPasses(
     getExecutableParts(teachingPoints, partWeldEnabled),
     twoPassHorizontal,
     twoPassSettings,
@@ -700,7 +704,7 @@ export async function executeWelding(
     // [v1.1.334] 포인트별 토치 각도 기록 + 이상하면(바닥에서 20~85도 밖) 시작 안 함
     const angles: { point: string; deg: number }[] = [];
     for (const part of executableParts) {
-      if (!part.shouldExecute || !part.name.endsWith(' 2패스')) continue;
+      if (!part.shouldExecute || !part.name.endsWith(' 2패스') || !isHorizontalPart(part)) continue;
       for (const pt of part.savedPoints) {
         if (!pt.tcp) continue;
         angles.push({ point: pt.id, deg: Number(torchBackDirXZ(pt.tcp, secondPassToolOffset).deg.toFixed(1)) });
@@ -721,22 +725,52 @@ export async function executeWelding(
       return null;
     }
   }
+  if (twoPassVertical) {
+    // [v1.1.379] 수직 2패스 포인트별 토치 각도(수평면, 앞판 법선 +X 에서) 기록 + 이상하면(10~80도 밖) 시작 안 함
+    const vAngles: { point: string; deg: number }[] = [];
+    for (const part of executableParts) {
+      if (!part.shouldExecute || !part.name.endsWith(' 2패스') || isHorizontalPart(part)) continue;
+      const side: 'L' | 'R' = part.pointIds.some(id => id.toLowerCase() === 'p9') ? 'R' : 'L';
+      for (const pt of part.savedPoints) {
+        if (!pt.tcp) continue;
+        vAngles.push({ point: pt.id, deg: Number(torchBackDirXY(pt.tcp, secondPassToolOffset, side).deg.toFixed(1)) });
+      }
+    }
+    log_weldingExecution.info(
+      'welding.twoPassVerticalAngle',
+      `수직 2패스 포인트별 토치 각도(앞판 법선에서): ${vAngles.map(a => `${a.point} ${a.deg}도`).join(', ')}`,
+      { angles: vAngles, toolOffset: secondPassToolOffset },
+    );
+    const vBad = vAngles.filter(a => !(a.deg >= 10 && a.deg <= 80));
+    if (vBad.length > 0) {
+      showAlert(
+        `수직 2패스 토치 각도 계산값이 이상해 시작하지 않습니다: ${vBad.map(a => `${a.point} ${a.deg}도`).join(', ')}\n`
+        + '툴 좌표(툴 번호·값)를 확인하세요.',
+        { type: 'error', title: '용접 시작 안 함' },
+      );
+      return null;
+    }
+  }
   // [v1.1.339] 2패스만(사용자 요청 2026-12-02).
   // [v1.1.341] 한쪽 제한 없앰(사용자 요청 2026-12-03): 체크된 수평 파트 2패스를 모두 진행.
   // 양쪽이면 왼쪽 2패스 끝(가운데) -> 오른쪽 2패스 시작(P10)은 기존 횡단 전환(+X 후퇴 -> 홈 -> P10).
   // 1.1.340 일반 순서의 '왼 2패스 끝 -> 오른 수평 1패스 시작'과 같은 경로.
-  if (twoPassHorizontal && twoPassSettings.secondPassOnly) {
+  // [v1.1.379] 수직 2패스만도 같이 본다. 체크된 쪽(수평/수직)의 2패스만 하고 나머지는 모두 건너뜀.
+  const hOnlyRun = twoPassHorizontal && !!twoPassSettings.secondPassOnly;
+  const vOnlyRun = twoPassVertical && !!twoPassSettings.vertical?.secondPassOnly;
+  if (hOnlyRun || vOnlyRun) {
     const onlyParts = executableParts.filter(p => p.shouldExecute && p.name.endsWith(' 2패스'));
+    const kindLabel = hOnlyRun && vOnlyRun ? '수평·수직' : hOnlyRun ? '수평' : '수직';
     if (onlyParts.length === 0) {
-      showAlert('2패스만: 실행할 수평 파트가 없습니다. 왼쪽 또는 오른쪽 수평을 체크하세요.', { type: 'warning', title: '용접 시작 안 함' });
+      showAlert(`2패스만: 실행할 ${kindLabel} 파트가 없습니다. 왼쪽 또는 오른쪽 ${kindLabel} 파트를 체크하세요.`, { type: 'warning', title: '용접 시작 안 함' });
       return null;
     }
     const partName = onlyParts.map(p => p.name.replace(/ 2패스$/, '')).join(', ');
-    if (!window.confirm(`2패스만 진행합니다: ${partName}\n1패스와 수직은 용접하지 않습니다. 계속할까요?`)) {
+    if (!window.confirm(`2패스만 진행합니다: ${partName}\n${kindLabel} 2패스 말고는 용접하지 않습니다. 계속할까요?`)) {
       log_weldingExecution.info('welding.twoPassOnly', `2패스만 확인창 취소 (${partName})`);
       return null;
     }
-    log_weldingExecution.info('welding.twoPassOnly', `2패스만 진행: ${partName} (1패스·수직 건너뜀)`, { startFromClosest });
+    log_weldingExecution.info('welding.twoPassOnly', `2패스만 진행: ${partName} (${kindLabel} 2패스 외 건너뜀)`, { startFromClosest, hOnlyRun, vOnlyRun });
   }
   if (twoPassHorizontal) {
     // [v1.1.320] 왼쪽/오른쪽 수평 2패스 조건을 따로 받는다.
@@ -749,6 +783,18 @@ export async function executeWelding(
       'welding.twoPass',
       `수평 2패스 ON: 왼쪽 [${describe(twoPassSettings.left)}] / 오른쪽 [${describe(twoPassSettings.right)}]`,
       { parts: executableParts.filter(p => p.shouldExecute).map(p => p.name), settings: twoPassSettings },
+    );
+  }
+  if (twoPassVertical && twoPassSettings.vertical) {
+    const same = '1패스와 같음';
+    const describeV = (tp: typeof twoPassSettings.left) =>
+      `위치(+앞판/-옆판) ${tp.offsetZ}mm, 뒤로 ${tp.liftZ ?? 0}mm, 전류 ${tp.current ?? same}, 전압 ${tp.voltage ?? same}, `
+      + `속도 ${tp.speed ?? same}, 위빙 ${tp.weavingType ?? same}, 폭 ${tp.weaveRange ?? same}, `
+      + `주파수 ${tp.weaveFreq ?? same}, 체류 ${tp.weaveLeftStay ?? same}/${tp.weaveRightStay ?? same}`;
+    log_weldingExecution.info(
+      'welding.twoPassVertical',
+      `수직 2패스 ON: 왼쪽 [${describeV(twoPassSettings.vertical.left)}] / 오른쪽 [${describeV(twoPassSettings.vertical.right)}]`,
+      { parts: executableParts.filter(p => p.shouldExecute).map(p => p.name), settings: twoPassSettings.vertical },
     );
   }
   const weldingPoints = flattenExecutableParts(executableParts);

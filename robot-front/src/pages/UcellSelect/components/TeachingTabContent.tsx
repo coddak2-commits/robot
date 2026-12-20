@@ -2,7 +2,7 @@ import { Trash2, FolderOpen, Settings, Save, Square, Zap, MapPin, Crosshair } fr
 import { useAlert } from '../../../contexts';
 import { useGapAuth } from '../../../contexts/gapAuth';
 import { TeachingPoint, WeaveParams, SecondPassSettings, DEFAULT_SECOND_PASS_SETTINGS } from '..';
-import { TwoPassControl } from './TwoPassControl';
+import { TwoPassControl, VerticalTwoPassControl } from './TwoPassControl';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from '@dnd-kit/core';
 import { PointItem } from './PointItem';
@@ -215,6 +215,14 @@ export function TeachingTabContent({
                 onSettingsChange={onTwoPassSettingsChange}
                 disabled={isRunning}
               />
+              {/* [v1.1.379] 수직 2패스 */}
+              <div className="mt-1.5">
+                <VerticalTwoPassControl
+                  settings={twoPassSettings}
+                  onSettingsChange={onTwoPassSettingsChange}
+                  disabled={isRunning}
+                />
+              </div>
             </div>
           )}
         </div>

@@ -1037,6 +1037,17 @@ export interface SecondPassSettings {
   right: SecondPassSideSettings;
   // [v1.1.339] 2패스만: 수평 1패스와 수직을 건너뛰고 체크된 수평 한쪽의 2패스만 용접 (사용자 요청 2026-12-02)
   secondPassOnly?: boolean;
+  // [v1.1.379] 수직 2패스 (없으면 꺼짐). 아래 addSecondPasses 주석 참고
+  vertical?: VerticalSecondPassSettings;
+}
+// [v1.1.379] 수직 2패스 조건. left = 왼쪽 수직(P3->P1), right = 오른쪽 수직(P9->P7). 필드 뜻은 수평과 같고
+// offsetZ = 위치(+ 앞판 쪽 / - 옆판 쪽), liftZ = 뒤로(토치 방향). 체류는 왼쪽 수직 기준, 오른쪽은 좌우를 바꿔 넣는다.
+export interface VerticalSecondPassSettings {
+  enabled: boolean;
+  left: SecondPassSideSettings;
+  right: SecondPassSideSettings;
+  // 2패스만: 1패스·다른 파트를 건너뛰고 체크된 수직 2패스만 (수평 2패스만과 같이 체크하면 둘 다)
+  secondPassOnly?: boolean;
 }
 // [v1.1.335] 2패스 기본값 = 사용자가 왼쪽 수평으로 실험해 정한 값(2026-11-30, 11-27 화면 사진).
 // 오른쪽도 같은 값. 체류는 왼쪽 기준 입력이라 오른쪽은 applySecondPassWeave 에서 좌우가 바뀌어 들어간다.
@@ -1061,6 +1072,63 @@ export const DEFAULT_SECOND_PASS_SETTINGS: SecondPassSettings = {
   left: DEFAULT_SECOND_PASS_SIDE,
   right: DEFAULT_SECOND_PASS_SIDE,
 };
+// [v1.1.379] 수직 2패스 기본값: 위치·뒤로 0, 조건은 모두 1패스와 같음(시험하며 정할 값)
+export const DEFAULT_VERTICAL_SECOND_PASS_SIDE: SecondPassSideSettings = {
+  offsetZ: 0,
+  liftZ: 0,
+  current: null,
+  voltage: null,
+  speed: null,
+  weavingType: null,
+  weaveRange: null,
+  weaveFreq: null,
+  weaveLeftStay: null,
+  weaveRightStay: null,
+};
+export const DEFAULT_VERTICAL_SECOND_PASS_SETTINGS: VerticalSecondPassSettings = {
+  enabled: false,
+  left: DEFAULT_VERTICAL_SECOND_PASS_SIDE,
+  right: DEFAULT_VERTICAL_SECOND_PASS_SIDE,
+  secondPassOnly: false,
+};
+// [v1.1.379] 수직 2패스용 토치 '뒤로' 방향(팁 -> 플랜지)의 수평면(XY) 단위벡터와 앞판 법선(+X)에서의 각도.
+// 계산은 torchBackDirXZ 와 같고 투영 면만 XY. 앞판은 Base -X 면, 옆판은 왼쪽 -Y / 오른쪽 +Y 면
+// (터치센싱 findDx(-1), 왼쪽 dy 음수·오른쪽 양수). 툴 좌표가 없으면 구석 이등분선(45도)을 쓴다.
+// 위치 방향 p 는 뒤로 방향에 직각인 두 방향 중 앞판(-X) 쪽.
+// 수직 자세에서 실측 확인 전이다(1.1.379). 시작 때 로그 welding.twoPassVerticalAngle 로 포인트별 각도를 남긴다.
+export const torchBackDirXY = (
+  tcp: { rx: number; ry: number; rz: number },
+  toolOffset: ToolOffsetXYZ | null | undefined,
+  side: 'L' | 'R',
+): { bx: number; by: number; px: number; py: number; deg: number; fromTool: boolean } => {
+  const sy0 = side === 'L' ? 1 : -1;
+  let bx = Math.SQRT1_2;
+  let by = sy0 * Math.SQRT1_2;
+  let fromTool = false;
+  if (toolOffset) {
+    const r = Math.PI / 180;
+    const cx = Math.cos(tcp.rx * r), sx = Math.sin(tcp.rx * r);
+    const cy = Math.cos(tcp.ry * r), sy = Math.sin(tcp.ry * r);
+    const cz = Math.cos(tcp.rz * r), sz = Math.sin(tcp.rz * r);
+    const t = toolOffset;
+    const vx = cz * cy * t.x + (cz * sy * sx - sz * cx) * t.y + (cz * sy * cx + sz * sx) * t.z;
+    const vy = sz * cy * t.x + (sz * sy * sx + cz * cx) * t.y + (sz * sy * cx - cz * sx) * t.z;
+    const len = Math.hypot(vx, vy);
+    if (len > 1e-6) {
+      bx = -vx / len;
+      by = -vy / len;
+      fromTool = true;
+    }
+  }
+  let px = -by;
+  let py = bx;
+  if (px > 0) {
+    px = -px;
+    py = -py;
+  }
+  // deg 는 맞는 쪽(왼쪽 +Y, 오른쪽 -Y)으로 벗어난 각도. 반대쪽이면 음수가 돼 시작 전 검사(10~80도)에서 걸린다.
+  return { bx, by, px, py, deg: (Math.atan2(sy0 * by, bx) * 180) / Math.PI, fromTool };
+};
 const applySecondPassWeave = (wp: WeaveParams, s: SecondPassSideSettings, mirror: boolean): WeaveParams => {
   if (s.weaveRange === null && s.weaveFreq === null && s.weaveLeftStay === null && s.weaveRightStay === null) return wp;
   const next: WeaveParams = { ...wp };
@@ -1078,57 +1146,89 @@ const applySecondPassWeave = (wp: WeaveParams, s: SecondPassSideSettings, mirror
   }
   return next;
 };
-export const addHorizontalSecondPass = (
+// [v1.1.379] 수평·수직 2패스를 한 곳에서 붙인다(실행·용접 계속 위치 찾기가 같은 배열을 써야 함).
+// 수직 2패스(사용자 요청 2026-12-21): 평소엔 안 쓰고 gap 6mm 이상에서 시험용. 같은 쪽 수직 1패스 바로 뒤.
+//   수직 끝(P1/P7) -> 2패스 시작(P3/P9)은 weldingExecution 의 viaHomeToSecondPass(뒤로 빠지기 -> 홈 -> 시작점 접근).
+//   아크 트래킹·수직 시작 8mm 내림·크레이터는 1패스와 같다(포인트 id 로 판단). 4파트 구성에서만.
+// 2패스만: 수평·수직 각각 체크. 하나라도 체크하면 2패스가 아닌 파트는 모두 건너뛰고,
+//   '2패스만'이 체크된 쪽(수평/수직)의 2패스만 한다.
+const copyAsSecondPass = (
+  part: ExecutablePart,
+  s: SecondPassSideSettings,
+  mirror: boolean,
+  shouldExecute: boolean,
+  moveTcp: (tcp: NonNullable<TeachingPoint['tcp']>) => NonNullable<TeachingPoint['tcp']>,
+): ExecutablePart => ({
+  ...part,
+  shouldExecute,
+  name: `${part.name} 2패스`,
+  savedPoints: part.savedPoints.map(pt => ({
+    ...pt,
+    name: `${pt.name}(2패스)`,
+    joints: null,
+    tcp: pt.tcp ? moveTcp(pt.tcp) : pt.tcp,
+    weldCurrent: pt.weldCurrent !== null && s.current !== null ? s.current : pt.weldCurrent,
+    weldVoltage: pt.weldVoltage !== null && s.voltage !== null ? s.voltage : pt.weldVoltage,
+    moveSpeed: s.speed !== null ? s.speed : pt.moveSpeed,
+    weavingType: s.weavingType !== null ? s.weavingType : pt.weavingType,
+    weaveParams: applySecondPassWeave(pt.weaveParams, s, mirror),
+  })),
+});
+export const addSecondPasses = (
   executableParts: ExecutablePart[],
-  enabled?: boolean,
+  horizontalEnabled?: boolean,
   settings?: SecondPassSettings,
   toolOffset?: ToolOffsetXYZ | null,
 ): ExecutablePart[] => {
-  if (!enabled) return executableParts;
   const all = settings ?? DEFAULT_SECOND_PASS_SETTINGS;
+  const vertical = all.vertical;
+  const verticalEnabled = !!vertical?.enabled && !hasCornerParts();
+  if (!horizontalEnabled && !verticalEnabled) return executableParts;
   const groups = getPartEnableGroups();
-  const result: ExecutablePart[] = [];
-  // [v1.1.339] 2패스만: 1패스·수직 파트는 실행 안 함(shouldExecute false 로 남겨 순서만 유지).
+  // [v1.1.339] 2패스만: 1패스 파트는 실행 안 함(shouldExecute false 로 남겨 순서만 유지).
   // 2패스는 1패스 포인트(터치 보정 포함)를 복사해 만들므로 원래 파트의 shouldExecute 로 판단한다.
-  const secondPassOnly = !!all.secondPassOnly;
+  const hOnly = !!horizontalEnabled && !!all.secondPassOnly;
+  const vOnly = verticalEnabled && !!vertical?.secondPassOnly;
+  const anyOnly = hOnly || vOnly;
+  const result: ExecutablePart[] = [];
   for (const part of executableParts) {
-    result.push(secondPassOnly ? { ...part, shouldExecute: false } : part);
+    result.push(anyOnly ? { ...part, shouldExecute: false } : part);
     if (!part.shouldExecute) continue;
     const groupIndex = groups.findIndex(g => part.pointIds.every(p => g.includes(p)));
-    if (groupIndex !== 0 && groupIndex !== 2) continue;
-    const s = groupIndex === 2 ? all.right : all.left;
-    const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;
-    const liftZ = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;
-    result.push({
-      ...part,
-      name: `${part.name} 2패스`,
-      savedPoints: part.savedPoints.map(pt => ({
-        ...pt,
-        name: `${pt.name}(2패스)`,
-        joints: null,
-        tcp: pt.tcp
-          ? (() => {
-              const d = torchBackDirXZ(pt.tcp, toolOffset);
-              return {
-                ...pt.tcp,
-                x: pt.tcp.x - offsetZ * d.bz + liftZ * d.bx,
-                z: pt.tcp.z + offsetZ * d.bx + liftZ * d.bz,
-              };
-            })()
-          : pt.tcp,
-        weldCurrent: pt.weldCurrent !== null && s.current !== null ? s.current : pt.weldCurrent,
-        weldVoltage: pt.weldVoltage !== null && s.voltage !== null ? s.voltage : pt.weldVoltage,
-        moveSpeed: s.speed !== null ? s.speed : pt.moveSpeed,
-        weavingType: s.weavingType !== null ? s.weavingType : pt.weavingType,
-        weaveParams: applySecondPassWeave(pt.weaveParams, s, groupIndex === 2),
-      })),
-    });
+    if (horizontalEnabled && (groupIndex === 0 || groupIndex === 2)) {
+      const s = groupIndex === 2 ? all.right : all.left;
+      const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;
+      const liftZ = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;
+      result.push(copyAsSecondPass(part, s, groupIndex === 2, anyOnly ? hOnly : true, tcp => {
+        const d = torchBackDirXZ(tcp, toolOffset);
+        return {
+          ...tcp,
+          x: tcp.x - offsetZ * d.bz + liftZ * d.bx,
+          z: tcp.z + offsetZ * d.bx + liftZ * d.bz,
+        };
+      }));
+    } else if (verticalEnabled && vertical && (groupIndex === 1 || groupIndex === 3)) {
+      const s = groupIndex === 3 ? vertical.right : vertical.left;
+      const side: 'L' | 'R' = groupIndex === 3 ? 'R' : 'L';
+      const offset = Number.isFinite(s.offsetZ) ? Math.min(10, Math.max(-10, s.offsetZ)) : 0;
+      const lift = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;
+      result.push(copyAsSecondPass(part, s, groupIndex === 3, anyOnly ? vOnly : true, tcp => {
+        const d = torchBackDirXY(tcp, toolOffset, side);
+        return {
+          ...tcp,
+          x: tcp.x + offset * d.px + lift * d.bx,
+          y: tcp.y + offset * d.py + lift * d.by,
+        };
+      }));
+    }
   }
   // [v1.1.346] 1.1.340 순서 변경(수평 1패스 -> 수직 -> 2패스)을 되돌림(사용자 요청 2026-12-04).
   // 다시 수평 1패스 -> 수평 2패스 -> 같은 쪽 수직. 2패스는 위 루프에서 1패스 바로 뒤에 붙는다.
-  // weldingExecution 의 viaHomeToSecondPass(수직 끝 -> 2패스 홈 경유)는 이 순서에서는 걸리지 않는다.
+  // weldingExecution 의 viaHomeToSecondPass(수직 끝 -> 2패스 홈 경유)는 수직 2패스(1.1.379)에서 쓰인다.
   return result;
 };
+// 예전 이름(1.1.285~378). 수직 2패스도 같이 붙는다.
+export const addHorizontalSecondPass = addSecondPasses;
 export const flattenExecutableParts = (executableParts: ExecutablePart[]): TeachingPoint[] => {
   const result: TeachingPoint[] = [];
   for (const part of executableParts) {

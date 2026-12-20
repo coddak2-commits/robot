@@ -129,7 +129,8 @@ export function useWeldingOperations(): UseWeldingOperationsReturn {
     // '용접 계속'·'2패스만'·드라이런·용접 테스트는 묻지 않는다.
     const isRealFreshStart =
       !simMode && !options?.isDryRun && !options?.isWeldingTest && !options?.startFromClosest
-      && !(options?.twoPassHorizontal && options?.twoPassSettings?.secondPassOnly);
+      && !(options?.twoPassHorizontal && options?.twoPassSettings?.secondPassOnly)
+      && !(options?.twoPassSettings?.vertical?.enabled && options?.twoPassSettings?.vertical?.secondPassOnly);
     if (isRealFreshStart && isTouchOffsetsCompleted()) {
       const ok = window.confirm(
         '이 터치 보정값으로 이미 끝까지 용접했습니다.\n' +

@@ -8,7 +8,7 @@ import { setOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBus
 import { getRobotError, resetRobotError, connectRobotSDK, getWeldingPartOrder } from '../../lib/robotApi/index';
 import { getAlarmGuide } from '../../lib/robotAlarmGuide';
 import { setWeldingPartOrder, hasCornerParts, DEFAULT_SECOND_PASS_SETTINGS, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS } from '../UcellSelect';
-import { TwoPassControl } from '../UcellSelect/components/TwoPassControl';
+import { TwoPassControl, VerticalTwoPassControl } from '../UcellSelect/components/TwoPassControl';
 import { RequireRole } from '../../contexts/gapAuth';
 import { useAlert } from '../../contexts';
 import { playSaveOkBeep, playErrorBeep } from '../../lib/audio';
@@ -1093,6 +1093,13 @@ const PendantInner: React.FC = () => {
         <TwoPassControl
           enabled={twoPass}
           onEnabledChange={setTwoPass}
+          settings={twoPassSettings}
+          onSettingsChange={setTwoPassSettings}
+          disabled={isWelding}
+          hideSummary
+        />
+        {/* [v1.1.379] 수직 2패스 (gap 큰 블록 시험용) */}
+        <VerticalTwoPassControl
           settings={twoPassSettings}
           onSettingsChange={setTwoPassSettings}
           disabled={isWelding}
