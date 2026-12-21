@@ -1,0 +1,7 @@
+v1.1.381: 수평 1패스 뒤로 칸 삭제, 1·2패스 기본값 변경
+
+- SecondPassSideSettings.firstLiftZ 삭제, addSecondPasses 1패스는 위치만 옮김, 저장·불러오기·표시·로그에서도 뺌
+- DEFAULT_SECOND_PASS_SIDE: firstOffsetZ -4.5, offsetZ 1, 270A/32V/44cpm, weaveRange 1
+- 버전 1.1.381
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

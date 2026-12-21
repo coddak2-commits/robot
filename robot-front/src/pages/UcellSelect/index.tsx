@@ -1032,9 +1032,9 @@ export interface SecondPassSideSettings {
   // [v1.1.290] 체류(ms). 왼쪽 수평([P4,P5,P6]) 기준. 오른쪽 수평은 1패스처럼 좌우를 바꿔 넣는다
   weaveLeftStay: number | null;
   weaveRightStay: number | null;
-  // [v1.1.380] 수평 1패스 위치·뒤로(mm). 2패스와 같은 방식, 2패스를 안 켜도 적용. 수직에는 안 씀. 이 기기에 저장(아래 save/load)
+  // [v1.1.380] 수평 1패스 위치(mm). 2패스와 같은 방식, 2패스를 안 켜도 적용. 수직에는 안 씀. 이 기기에 저장(아래 save/load)
+  // [v1.1.381] 1패스 뒤로는 뺌(사용자 결정 2026-12-21)
   firstOffsetZ?: number;
-  firstLiftZ?: number;
 }
 export interface SecondPassSettings {
   left: SecondPassSideSettings;
@@ -1060,16 +1060,16 @@ export interface VerticalSecondPassSettings {
 // 320A/33V/36cpm, 위빙 폭 3.5mm·2Hz, 체류 좌 0·우 0.
 // [v1.1.369] 사용자 요청으로 왼쪽·오른쪽 모두 새 값(2026-12-15 화면 사진, 2패스 시험 후): 위치 -1.5, 뒤로 8,
 // 330A/33V/34cpm, 평면 삼각파, 위빙 폭 4mm·1.5Hz, 체류 좌 0·우 0.
+// [v1.1.381] 기본값 변경(사용자 2026-12-21): 1패스 위치 0 -> -4.5mm. 2패스 위치 -1.5 -> +1mm, 330A/33V/34cpm -> 270A/32V/44cpm, 위빙 폭 4 -> 1mm, 나머지 그대로
 export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
-  firstOffsetZ: 0,
-  firstLiftZ: 0,
-  offsetZ: -1.5,
+  firstOffsetZ: -4.5,
+  offsetZ: 1,
   liftZ: 8,
-  current: 330,
-  voltage: 33,
-  speed: 34,
+  current: 270,
+  voltage: 32,
+  speed: 44,
   weavingType: 'plane_triangle',
-  weaveRange: 4,
+  weaveRange: 1,
   weaveFreq: 1.5,
   weaveLeftStay: 0,
   weaveRightStay: 0,
@@ -1078,7 +1078,7 @@ export const DEFAULT_SECOND_PASS_SETTINGS: SecondPassSettings = {
   left: DEFAULT_SECOND_PASS_SIDE,
   right: DEFAULT_SECOND_PASS_SIDE,
 };
-// [v1.1.380] 수평 1패스 위치·뒤로(사용자 요청 2026-12-21). 2패스 조건 창에서 넣고, 화면을 다시 열어도 유지(브라우저 저장).
+// [v1.1.380] 수평 1패스 위치(사용자 요청 2026-12-21). 2패스 조건 창에서 넣고, 화면을 다시 열어도 유지(브라우저 저장).
 // 펜던트는 재부팅 때 autostart.sh 가 브라우저 데이터를 지워 0 으로 돌아간다.
 const FIRST_PASS_SHIFT_KEY = 'vot.horizontalFirstPassShift';
 const clampMm = (v: unknown, min: number, max: number): number => {
@@ -1086,10 +1086,10 @@ const clampMm = (v: unknown, min: number, max: number): number => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
 };
 export const hasFirstPassShift = (s?: SecondPassSettings | null): boolean =>
-  !!s && [s.left, s.right].some(x => (x.firstOffsetZ ?? 0) !== 0 || (x.firstLiftZ ?? 0) !== 0);
+  !!s && [s.left, s.right].some(x => (x.firstOffsetZ ?? 0) !== 0);
 export const saveFirstPassShift = (s: SecondPassSettings): void => {
   try {
-    const pick = (x: SecondPassSideSettings) => ({ firstOffsetZ: x.firstOffsetZ ?? 0, firstLiftZ: x.firstLiftZ ?? 0 });
+    const pick = (x: SecondPassSideSettings) => ({ firstOffsetZ: x.firstOffsetZ ?? 0 });
     localStorage.setItem(FIRST_PASS_SHIFT_KEY, JSON.stringify({ left: pick(s.left), right: pick(s.right) }));
   } catch {
     // 저장 못 해도 이번 화면에서는 적용됨
@@ -1101,9 +1101,8 @@ export const loadSecondPassSettingsInitial = (): SecondPassSettings => {
     const raw = localStorage.getItem(FIRST_PASS_SHIFT_KEY);
     if (!raw) return DEFAULT_SECOND_PASS_SETTINGS;
     const v = JSON.parse(raw);
-    const pick = (o: { firstOffsetZ?: unknown; firstLiftZ?: unknown } | undefined) => ({
+    const pick = (o: { firstOffsetZ?: unknown } | undefined) => ({
       firstOffsetZ: clampMm(o?.firstOffsetZ, -10, 10),
-      firstLiftZ: clampMm(o?.firstLiftZ, 0, 10),
     });
     return {
       ...DEFAULT_SECOND_PASS_SETTINGS,
@@ -1225,7 +1224,7 @@ export const addSecondPasses = (
   const all = settings ?? DEFAULT_SECOND_PASS_SETTINGS;
   const vertical = all.vertical;
   const verticalEnabled = !!vertical?.enabled && !hasCornerParts();
-  // [v1.1.380] 수평 1패스 위치·뒤로. 2패스는 옮기기 전(원래) 1패스 포인트에서 만든다(2패스 값은 원래 이음 기준).
+  // [v1.1.380] 수평 1패스 위치. 2패스는 옮기기 전(원래) 1패스 포인트에서 만든다(2패스 값은 원래 이음 기준).
   const firstShift = hasFirstPassShift(all);
   if (!horizontalEnabled && !verticalEnabled && !firstShift) return executableParts;
   const groups = getPartEnableGroups();
@@ -1241,8 +1240,7 @@ export const addSecondPasses = (
     if (firstShift && (groupIndex === 0 || groupIndex === 2)) {
       const fs = groupIndex === 2 ? all.right : all.left;
       const fo = clampMm(fs.firstOffsetZ ?? 0, -10, 10);
-      const fl = clampMm(fs.firstLiftZ ?? 0, 0, 10);
-      if (fo !== 0 || fl !== 0) {
+      if (fo !== 0) {
         firstPart = {
           ...part,
           savedPoints: part.savedPoints.map(pt => {
@@ -1251,7 +1249,7 @@ export const addSecondPasses = (
             return {
               ...pt,
               joints: null,
-              tcp: { ...pt.tcp, x: pt.tcp.x - fo * d.bz + fl * d.bx, z: pt.tcp.z + fo * d.bx + fl * d.bz },
+              tcp: { ...pt.tcp, x: pt.tcp.x - fo * d.bz, z: pt.tcp.z + fo * d.bx },
             };
           }),
         };

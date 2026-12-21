@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift } from '..';
-// [v1.1.380] 수평 창에 '1패스 위치·뒤로'(2패스를 안 켜도 적용, 이 기기에 저장). '조건' 버튼으로 2패스를 안 켜고도 연다.
+// [v1.1.380] 수평 창에 '1패스 위치'(2패스를 안 켜도 적용, 이 기기에 저장). '조건' 버튼으로 2패스를 안 켜고도 연다.
 // [v1.1.379] 수직 2패스도 같은 팝업을 쓴다(kind='vertical'). 펜던트·셀 화면은 아래 VerticalTwoPassControl 을 쓴다.
 
 type FieldKey = Exclude<keyof SecondPassSideSettings, 'weavingType'>;
@@ -17,9 +17,8 @@ const SIDE_LABEL: Record<Kind, Record<Side, string>> = {
 };
 
 const FIELDS: { key: FieldKey; label: string; unit: string; min: number; max: number; nullable: boolean }[] = [
-  // [v1.1.380] 수평 1패스 위치·뒤로 (수평 창에만)
+  // [v1.1.380] 수평 1패스 위치 (수평 창에만). [v1.1.381] 1패스 뒤로는 뺌
   { key: 'firstOffsetZ', label: '1패스 위치 (- 아래 / + 위)', unit: 'mm', min: -10, max: 10, nullable: false },
-  { key: 'firstLiftZ', label: '1패스 뒤로 (토치 방향)', unit: 'mm', min: 0, max: 10, nullable: false },
   // [v1.1.321] 바닥과 앞판 사이 45도 방향으로 떨어지는 거리
   // [v1.1.322] 음수 허용: 같은 45도 선을 따라 아래(루트) 쪽으로 (사용자 요청 2026-11-26, 0 에서도 아래가 안 덮임)
   // [v1.1.333] 토치 선에 직각: - 아래(바닥 쪽), + 위(앞판 쪽). 와이어 길이는 그대로
@@ -77,7 +76,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
 }) => {
   const isVertical = kind === 'vertical';
   const defaults = isVertical ? DEFAULT_VERTICAL_SECOND_PASS_SIDE : DEFAULT_SECOND_PASS_SIDE;
-  const fields = isVertical ? FIELDS.filter(f => f.key !== 'firstOffsetZ' && f.key !== 'firstLiftZ') : FIELDS;
+  const fields = isVertical ? FIELDS.filter(f => f.key !== 'firstOffsetZ') : FIELDS;
   const firstShiftOn = !isVertical && hasFirstPassShift(settings);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SecondPassSettings>(settings);
@@ -163,7 +162,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           style={{ width: 22, height: 22, cursor: disabled ? 'not-allowed' : 'pointer' }} />
         {isVertical ? '수직 2패스' : '수평 2패스'}
       </label>
-      {/* [v1.1.380] 2패스를 안 켜고도 창을 연다(1패스 위치·뒤로 입력용) */}
+      {/* [v1.1.380] 2패스를 안 켜고도 창을 연다(1패스 위치 입력용) */}
       {!isVertical && (
         <button onClick={openPopup} disabled={disabled}
           style={{
@@ -178,7 +177,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
       {firstShiftOn && (
         <div style={{ fontSize: 12, fontWeight: 'bold', color: '#fed7aa', background: '#7c2d12', borderRadius: 6, padding: '4px 6px', lineHeight: 1.3 }}>
           1패스 위치 조정 중<br />
-          왼 {settings.left.firstOffsetZ ?? 0}/{settings.left.firstLiftZ ?? 0} · 오 {settings.right.firstOffsetZ ?? 0}/{settings.right.firstLiftZ ?? 0}mm
+          왼 {settings.left.firstOffsetZ ?? 0}mm · 오 {settings.right.firstOffsetZ ?? 0}mm
         </div>
       )}
       {enabled && !hideSummary && (
@@ -223,7 +222,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
               비워 두면 1패스 값을 그대로 씁니다. 2패스 값은 화면을 새로 열면 초기화됩니다.<br />
               {!isVertical && (
                 <>
-                  1패스 위치·뒤로는 수평 2패스를 켜지 않아도 수평 1패스에 적용되고, 이 기기에 저장돼 화면을 다시 열어도 남습니다(펜던트는 재부팅하면 0). 방향은 아래 2패스 설명과 같습니다.<br />
+                  1패스 위치는 수평 2패스를 켜지 않아도 수평 1패스에 적용되고, 이 기기에 저장돼 화면을 다시 열어도 남습니다(펜던트는 재부팅하면 0). 방향은 아래 2패스 설명과 같습니다.<br />
                 </>
               )}
               {isVertical ? (

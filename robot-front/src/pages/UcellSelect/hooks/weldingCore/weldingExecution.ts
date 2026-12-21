@@ -706,8 +706,8 @@ export async function executeWelding(
     const l = twoPassSettings.left, r = twoPassSettings.right;
     log_weldingExecution.info(
       'welding.firstPassShift',
-      `수평 1패스 위치 조정: 왼쪽 위치 ${l.firstOffsetZ ?? 0}mm·뒤로 ${l.firstLiftZ ?? 0}mm / 오른쪽 위치 ${r.firstOffsetZ ?? 0}mm·뒤로 ${r.firstLiftZ ?? 0}mm`,
-      { left: { offsetZ: l.firstOffsetZ ?? 0, liftZ: l.firstLiftZ ?? 0 }, right: { offsetZ: r.firstOffsetZ ?? 0, liftZ: r.firstLiftZ ?? 0 } },
+      `수평 1패스 위치 조정: 왼쪽 ${l.firstOffsetZ ?? 0}mm / 오른쪽 ${r.firstOffsetZ ?? 0}mm`,
+      { left: { offsetZ: l.firstOffsetZ ?? 0 }, right: { offsetZ: r.firstOffsetZ ?? 0 } },
     );
   }
   if (twoPassHorizontal || firstPassShift) {
