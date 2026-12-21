@@ -7,7 +7,7 @@ import { readLastJobId, writeLastJobId } from '../../lib/lastJob';
 import { setOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBusy';
 import { getRobotError, resetRobotError, connectRobotSDK, getWeldingPartOrder } from '../../lib/robotApi/index';
 import { getAlarmGuide } from '../../lib/robotAlarmGuide';
-import { setWeldingPartOrder, hasCornerParts, DEFAULT_SECOND_PASS_SETTINGS, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS } from '../UcellSelect';
+import { setWeldingPartOrder, hasCornerParts, loadSecondPassSettingsInitial, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS } from '../UcellSelect';
 import { TwoPassControl, VerticalTwoPassControl } from '../UcellSelect/components/TwoPassControl';
 import { RequireRole } from '../../contexts/gapAuth';
 import { useAlert } from '../../contexts';
@@ -338,7 +338,8 @@ const PendantInner: React.FC = () => {
   // [v1.1.285] 수평 2패스 체크 (체크 시에만 수평 파트마다 +Z 5mm 로 한 번 더)
   const [twoPass, setTwoPass] = useState(false);
   // [v1.1.286] 2패스 수동 조건 (DB 없음)
-  const [twoPassSettings, setTwoPassSettings] = useState<SecondPassSettings>(DEFAULT_SECOND_PASS_SETTINGS);
+  // [v1.1.380] 저장된 수평 1패스 위치·뒤로를 불러온다
+  const [twoPassSettings, setTwoPassSettings] = useState<SecondPassSettings>(loadSecondPassSettingsInitial);
   const [partEnabled, setPartEnabled] = useState<[boolean, boolean, boolean, boolean]>([true, true, true, true]);
   const partWeldEnabledMap = useMemo(
     () => ({ 0: partEnabled[0], 1: partEnabled[1], 2: partEnabled[2], 3: partEnabled[3] }),

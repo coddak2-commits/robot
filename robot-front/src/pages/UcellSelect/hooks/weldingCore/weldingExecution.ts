@@ -1,4 +1,4 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ, hasFirstPassShift } from '../..';
 import { getToolCoordWithID } from '../../../../lib';
 import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
@@ -663,12 +663,14 @@ export async function executeWelding(
   const twoPassSettings = options?.twoPassSettings ?? DEFAULT_SECOND_PASS_SETTINGS;
   // [v1.1.379] 수직 2패스(gap 큰 블록 시험용). UcellSelect addSecondPasses 주석 참고.
   const twoPassVertical = !!twoPassSettings.vertical?.enabled;
+  // [v1.1.380] 수평 1패스 위치·뒤로(2패스 조건 창에서 넣음, 2패스를 안 켜도 적용)
+  const firstPassShift = hasFirstPassShift(twoPassSettings);
   const isHorizontalPart = (part: { pointIds: readonly string[] }) =>
     part.pointIds.some(id => ['p4', 'p5', 'p6', 'p10', 'p11', 'p12'].includes(id.toLowerCase()));
   // [v1.1.334] 2패스 위치·뒤로 방향을 포인트마다 계산하려고 툴 좌표를 아크 켜기 전에 읽는다.
   // 3번 시도해도 실패하면 1패스도 시작하지 않는다(1패스만 끝나고 2패스를 못 하는 상황을 막음).
   let secondPassToolOffset: ToolOffsetXYZ | null = null;
-  if (twoPassHorizontal || twoPassVertical) {
+  if (twoPassHorizontal || twoPassVertical || firstPassShift) {
     const toolId = teachingPoints.find(p => (p.id === 'p4' || p.id === 'p3') && p.isSaved)?.toolNum ?? 3;
     for (let attempt = 1; attempt <= 3 && !secondPassToolOffset; attempt++) {
       try {
@@ -700,11 +702,21 @@ export async function executeWelding(
     twoPassSettings,
     secondPassToolOffset,
   );
-  if (twoPassHorizontal) {
+  if (firstPassShift) {
+    const l = twoPassSettings.left, r = twoPassSettings.right;
+    log_weldingExecution.info(
+      'welding.firstPassShift',
+      `수평 1패스 위치 조정: 왼쪽 위치 ${l.firstOffsetZ ?? 0}mm·뒤로 ${l.firstLiftZ ?? 0}mm / 오른쪽 위치 ${r.firstOffsetZ ?? 0}mm·뒤로 ${r.firstLiftZ ?? 0}mm`,
+      { left: { offsetZ: l.firstOffsetZ ?? 0, liftZ: l.firstLiftZ ?? 0 }, right: { offsetZ: r.firstOffsetZ ?? 0, liftZ: r.firstLiftZ ?? 0 } },
+    );
+  }
+  if (twoPassHorizontal || firstPassShift) {
     // [v1.1.334] 포인트별 토치 각도 기록 + 이상하면(바닥에서 20~85도 밖) 시작 안 함
+    // [v1.1.380] 수평 1패스 위치 조정 중이면 1패스 포인트도 같이 본다(같은 토치 방향 계산을 씀)
     const angles: { point: string; deg: number }[] = [];
     for (const part of executableParts) {
-      if (!part.shouldExecute || !part.name.endsWith(' 2패스') || !isHorizontalPart(part)) continue;
+      if (!part.shouldExecute || !isHorizontalPart(part)) continue;
+      if (!part.name.endsWith(' 2패스') && !firstPassShift) continue;
       for (const pt of part.savedPoints) {
         if (!pt.tcp) continue;
         angles.push({ point: pt.id, deg: Number(torchBackDirXZ(pt.tcp, secondPassToolOffset).deg.toFixed(1)) });

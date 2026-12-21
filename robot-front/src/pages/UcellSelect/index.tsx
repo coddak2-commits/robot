@@ -41,7 +41,8 @@ export function CellSelectionCore({
   // [v1.1.285] 수평 2패스 체크
   const [twoPassHorizontal, setTwoPassHorizontal] = useState(false);
   // [v1.1.286] 2패스 수동 조건 (DB 없음)
-  const [twoPassSettings, setTwoPassSettings] = useState<SecondPassSettings>(DEFAULT_SECOND_PASS_SETTINGS);
+  // [v1.1.380] 저장된 수평 1패스 위치·뒤로를 불러온다
+  const [twoPassSettings, setTwoPassSettings] = useState<SecondPassSettings>(loadSecondPassSettingsInitial);
   // 갭 시스템 파라미터 조회용 작업 레벨 판두께 (18/20/22/23mm)
   const [hasRobotError, setHasRobotError] = useState(false);
   useEffect(() => {
@@ -1031,6 +1032,9 @@ export interface SecondPassSideSettings {
   // [v1.1.290] 체류(ms). 왼쪽 수평([P4,P5,P6]) 기준. 오른쪽 수평은 1패스처럼 좌우를 바꿔 넣는다
   weaveLeftStay: number | null;
   weaveRightStay: number | null;
+  // [v1.1.380] 수평 1패스 위치·뒤로(mm). 2패스와 같은 방식, 2패스를 안 켜도 적용. 수직에는 안 씀. 이 기기에 저장(아래 save/load)
+  firstOffsetZ?: number;
+  firstLiftZ?: number;
 }
 export interface SecondPassSettings {
   left: SecondPassSideSettings;
@@ -1057,6 +1061,8 @@ export interface VerticalSecondPassSettings {
 // [v1.1.369] 사용자 요청으로 왼쪽·오른쪽 모두 새 값(2026-12-15 화면 사진, 2패스 시험 후): 위치 -1.5, 뒤로 8,
 // 330A/33V/34cpm, 평면 삼각파, 위빙 폭 4mm·1.5Hz, 체류 좌 0·우 0.
 export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
+  firstOffsetZ: 0,
+  firstLiftZ: 0,
   offsetZ: -1.5,
   liftZ: 8,
   current: 330,
@@ -1071,6 +1077,42 @@ export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
 export const DEFAULT_SECOND_PASS_SETTINGS: SecondPassSettings = {
   left: DEFAULT_SECOND_PASS_SIDE,
   right: DEFAULT_SECOND_PASS_SIDE,
+};
+// [v1.1.380] 수평 1패스 위치·뒤로(사용자 요청 2026-12-21). 2패스 조건 창에서 넣고, 화면을 다시 열어도 유지(브라우저 저장).
+// 펜던트는 재부팅 때 autostart.sh 가 브라우저 데이터를 지워 0 으로 돌아간다.
+const FIRST_PASS_SHIFT_KEY = 'vot.horizontalFirstPassShift';
+const clampMm = (v: unknown, min: number, max: number): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
+};
+export const hasFirstPassShift = (s?: SecondPassSettings | null): boolean =>
+  !!s && [s.left, s.right].some(x => (x.firstOffsetZ ?? 0) !== 0 || (x.firstLiftZ ?? 0) !== 0);
+export const saveFirstPassShift = (s: SecondPassSettings): void => {
+  try {
+    const pick = (x: SecondPassSideSettings) => ({ firstOffsetZ: x.firstOffsetZ ?? 0, firstLiftZ: x.firstLiftZ ?? 0 });
+    localStorage.setItem(FIRST_PASS_SHIFT_KEY, JSON.stringify({ left: pick(s.left), right: pick(s.right) }));
+  } catch {
+    // 저장 못 해도 이번 화면에서는 적용됨
+  }
+};
+// 펜던트·셀 화면 2패스 설정 초기값: 기본값 + 저장된 1패스 위치
+export const loadSecondPassSettingsInitial = (): SecondPassSettings => {
+  try {
+    const raw = localStorage.getItem(FIRST_PASS_SHIFT_KEY);
+    if (!raw) return DEFAULT_SECOND_PASS_SETTINGS;
+    const v = JSON.parse(raw);
+    const pick = (o: { firstOffsetZ?: unknown; firstLiftZ?: unknown } | undefined) => ({
+      firstOffsetZ: clampMm(o?.firstOffsetZ, -10, 10),
+      firstLiftZ: clampMm(o?.firstLiftZ, 0, 10),
+    });
+    return {
+      ...DEFAULT_SECOND_PASS_SETTINGS,
+      left: { ...DEFAULT_SECOND_PASS_SETTINGS.left, ...pick(v?.left) },
+      right: { ...DEFAULT_SECOND_PASS_SETTINGS.right, ...pick(v?.right) },
+    };
+  } catch {
+    return DEFAULT_SECOND_PASS_SETTINGS;
+  }
 };
 // [v1.1.379] 수직 2패스 기본값: 위치·뒤로 0, 조건은 모두 1패스와 같음(시험하며 정할 값)
 export const DEFAULT_VERTICAL_SECOND_PASS_SIDE: SecondPassSideSettings = {
@@ -1183,7 +1225,9 @@ export const addSecondPasses = (
   const all = settings ?? DEFAULT_SECOND_PASS_SETTINGS;
   const vertical = all.vertical;
   const verticalEnabled = !!vertical?.enabled && !hasCornerParts();
-  if (!horizontalEnabled && !verticalEnabled) return executableParts;
+  // [v1.1.380] 수평 1패스 위치·뒤로. 2패스는 옮기기 전(원래) 1패스 포인트에서 만든다(2패스 값은 원래 이음 기준).
+  const firstShift = hasFirstPassShift(all);
+  if (!horizontalEnabled && !verticalEnabled && !firstShift) return executableParts;
   const groups = getPartEnableGroups();
   // [v1.1.339] 2패스만: 1패스 파트는 실행 안 함(shouldExecute false 로 남겨 순서만 유지).
   // 2패스는 1패스 포인트(터치 보정 포함)를 복사해 만들므로 원래 파트의 shouldExecute 로 판단한다.
@@ -1192,9 +1236,29 @@ export const addSecondPasses = (
   const anyOnly = hOnly || vOnly;
   const result: ExecutablePart[] = [];
   for (const part of executableParts) {
-    result.push(anyOnly ? { ...part, shouldExecute: false } : part);
-    if (!part.shouldExecute) continue;
     const groupIndex = groups.findIndex(g => part.pointIds.every(p => g.includes(p)));
+    let firstPart = part;
+    if (firstShift && (groupIndex === 0 || groupIndex === 2)) {
+      const fs = groupIndex === 2 ? all.right : all.left;
+      const fo = clampMm(fs.firstOffsetZ ?? 0, -10, 10);
+      const fl = clampMm(fs.firstLiftZ ?? 0, 0, 10);
+      if (fo !== 0 || fl !== 0) {
+        firstPart = {
+          ...part,
+          savedPoints: part.savedPoints.map(pt => {
+            if (!pt.tcp) return pt;
+            const d = torchBackDirXZ(pt.tcp, toolOffset);
+            return {
+              ...pt,
+              joints: null,
+              tcp: { ...pt.tcp, x: pt.tcp.x - fo * d.bz + fl * d.bx, z: pt.tcp.z + fo * d.bx + fl * d.bz },
+            };
+          }),
+        };
+      }
+    }
+    result.push(anyOnly ? { ...firstPart, shouldExecute: false } : firstPart);
+    if (!part.shouldExecute) continue;
     if (horizontalEnabled && (groupIndex === 0 || groupIndex === 2)) {
       const s = groupIndex === 2 ? all.right : all.left;
       const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;

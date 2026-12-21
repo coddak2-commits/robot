@@ -4,7 +4,8 @@
 // [v1.1.320] 왼쪽/오른쪽 수평을 탭으로 나눠 따로 입력한다. 위빙 종류도 2패스만 바꿀 수 있다.
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS } from '..';
+import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift } from '..';
+// [v1.1.380] 수평 창에 '1패스 위치·뒤로'(2패스를 안 켜도 적용, 이 기기에 저장). '조건' 버튼으로 2패스를 안 켜고도 연다.
 // [v1.1.379] 수직 2패스도 같은 팝업을 쓴다(kind='vertical'). 펜던트·셀 화면은 아래 VerticalTwoPassControl 을 쓴다.
 
 type FieldKey = Exclude<keyof SecondPassSideSettings, 'weavingType'>;
@@ -16,6 +17,9 @@ const SIDE_LABEL: Record<Kind, Record<Side, string>> = {
 };
 
 const FIELDS: { key: FieldKey; label: string; unit: string; min: number; max: number; nullable: boolean }[] = [
+  // [v1.1.380] 수평 1패스 위치·뒤로 (수평 창에만)
+  { key: 'firstOffsetZ', label: '1패스 위치 (- 아래 / + 위)', unit: 'mm', min: -10, max: 10, nullable: false },
+  { key: 'firstLiftZ', label: '1패스 뒤로 (토치 방향)', unit: 'mm', min: 0, max: 10, nullable: false },
   // [v1.1.321] 바닥과 앞판 사이 45도 방향으로 떨어지는 거리
   // [v1.1.322] 음수 허용: 같은 45도 선을 따라 아래(루트) 쪽으로 (사용자 요청 2026-11-26, 0 에서도 아래가 안 덮임)
   // [v1.1.333] 토치 선에 직각: - 아래(바닥 쪽), + 위(앞판 쪽). 와이어 길이는 그대로
@@ -73,6 +77,8 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
 }) => {
   const isVertical = kind === 'vertical';
   const defaults = isVertical ? DEFAULT_VERTICAL_SECOND_PASS_SIDE : DEFAULT_SECOND_PASS_SIDE;
+  const fields = isVertical ? FIELDS.filter(f => f.key !== 'firstOffsetZ' && f.key !== 'firstLiftZ') : FIELDS;
+  const firstShiftOn = !isVertical && hasFirstPassShift(settings);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SecondPassSettings>(settings);
   const [side, setSide] = useState<Side>('left');
@@ -82,8 +88,9 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   const openPopup = () => {
     setDraft(settings);
     setSide('left');
-    setActiveKey('offsetZ');
-    setBuffer(String(settings.left.offsetZ));
+    const firstKey: FieldKey = isVertical ? 'offsetZ' : 'firstOffsetZ';
+    setActiveKey(firstKey);
+    setBuffer(String(settings.left[firstKey] ?? 0));
     setOpen(true);
   };
 
@@ -91,7 +98,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
     const f = FIELDS.find(x => x.key === key)!;
     const cur = base[sd];
     if (text === '')
-      return { ...base, [sd]: { ...cur, [key]: f.nullable ? null : defaults[key] } };
+      return { ...base, [sd]: { ...cur, [key]: f.nullable ? null : (defaults[key] ?? 0) } };
     const n = parseFloat(text);
     if (!Number.isFinite(n)) return base;
     const v = +Math.min(f.max, Math.max(f.min, n)).toFixed(1);
@@ -127,7 +134,9 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   };
 
   const save = () => {
-    onSettingsChange(commitBuffer(draft, side, activeKey, buffer));
+    const next = commitBuffer(draft, side, activeKey, buffer);
+    onSettingsChange(next);
+    if (!isVertical) saveFirstPassShift(next);
     setOpen(false);
   };
 
@@ -138,9 +147,10 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', gap: 4 }}>
       <label style={{
         display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#cbd5e1',
-        cursor: disabled ? 'not-allowed' : 'pointer', padding: '10px 8px',
+        cursor: disabled ? 'not-allowed' : 'pointer', padding: '10px 8px', flex: 1, minWidth: 0,
         background: enabled ? '#14532d' : '#1e293b', borderRadius: 8, opacity: disabled ? 0.6 : 1,
       }}>
         <input type="checkbox" checked={enabled} disabled={disabled}
@@ -153,6 +163,24 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           style={{ width: 22, height: 22, cursor: disabled ? 'not-allowed' : 'pointer' }} />
         {isVertical ? '수직 2패스' : '수평 2패스'}
       </label>
+      {/* [v1.1.380] 2패스를 안 켜고도 창을 연다(1패스 위치·뒤로 입력용) */}
+      {!isVertical && (
+        <button onClick={openPopup} disabled={disabled}
+          style={{
+            padding: '0 8px', fontSize: 13, fontWeight: 'bold', color: '#e2e8f0', background: '#334155',
+            border: '1px solid #475569', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer',
+            opacity: disabled ? 0.6 : 1, flexShrink: 0,
+          }}
+        >조건</button>
+      )}
+      </div>
+      {/* [v1.1.380] 1패스 위치가 0 이 아니면 늘 보이게(펜던트는 요약을 숨기므로) */}
+      {firstShiftOn && (
+        <div style={{ fontSize: 12, fontWeight: 'bold', color: '#fed7aa', background: '#7c2d12', borderRadius: 6, padding: '4px 6px', lineHeight: 1.3 }}>
+          1패스 위치 조정 중<br />
+          왼 {settings.left.firstOffsetZ ?? 0}/{settings.left.firstLiftZ ?? 0} · 오 {settings.right.firstOffsetZ ?? 0}/{settings.right.firstLiftZ ?? 0}mm
+        </div>
+      )}
       {enabled && !hideSummary && (
         <button onClick={openPopup} disabled={disabled}
           style={{
@@ -192,7 +220,12 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
               <button onClick={() => setOpen(false)} style={{ background: 'none', color: '#94a3b8', border: 'none', fontSize: 22, cursor: 'pointer' }}>×</button>
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>
-              비워 두면 1패스 값을 그대로 씁니다. 화면을 새로 열면 초기화됩니다.<br />
+              비워 두면 1패스 값을 그대로 씁니다. 2패스 값은 화면을 새로 열면 초기화됩니다.<br />
+              {!isVertical && (
+                <>
+                  1패스 위치·뒤로는 수평 2패스를 켜지 않아도 수평 1패스에 적용되고, 이 기기에 저장돼 화면을 다시 열어도 남습니다(펜던트는 재부팅하면 0). 방향은 아래 2패스 설명과 같습니다.<br />
+                </>
+              )}
               {isVertical ? (
                 <>
                   수직 1패스 바로 뒤에, 위에서 빠져 홈을 거쳐 아래에서 다시 올라갑니다. 아크 트래킹은 1패스와 같습니다.<br />
@@ -221,7 +254,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
             </div>
             <div style={{ display: 'flex', gap: 12 }}>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {FIELDS.map(f => {
+                {fields.map(f => {
                   const isActive = f.key === activeKey;
                   const stored = draft[side][f.key];
                   const value = isActive ? buffer : (stored === null || stored === undefined ? '' : String(stored));
@@ -259,14 +292,14 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
                     <button key={k} onClick={() => pressKey(k)} style={btn}>{k}</button>
                   ))}
                 </div>
-                {activeKey === 'offsetZ' && (
+                {(activeKey === 'offsetZ' || activeKey === 'firstOffsetZ') && (
                   <button onClick={() => pressKey('±')}
                     style={{ ...btn, fontSize: 16, padding: '10px 0', background: '#334155' }}
                   >± (부호 바꾸기)</button>
                 )}
                 <button onClick={() => setBuffer('')}
                   style={{ ...btn, fontSize: 14, padding: '10px 0', background: '#334155' }}
-                >{FIELDS.find(f => f.key === activeKey)?.nullable ? '비우기 (1패스와 같음)' : `기본값 (${defaults[activeKey]}mm)`}</button>
+                >{FIELDS.find(f => f.key === activeKey)?.nullable ? '비우기 (1패스와 같음)' : `기본값 (${defaults[activeKey] ?? 0}mm)`}</button>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>

@@ -1,0 +1,9 @@
+v1.1.380: 수평 1패스 위치·뒤로 조정
+
+- UcellSelect: SecondPassSideSettings.firstOffsetZ/firstLiftZ(기본 0), hasFirstPassShift, save/loadSecondPassSettingsInitial(localStorage vot.horizontalFirstPassShift), addSecondPasses 가 수평 1패스 tcp 를 2패스와 같은 방식(torchBackDirXZ)으로 옮김. 2패스는 원래 1패스 포인트에서 만듦
+- 펜던트·셀 화면 2패스 설정 초기값을 저장값 포함으로
+- TwoPassControl: 수평 창 맨 위 1패스 위치·뒤로 칸, 저장 시 기기에 저장, '조건' 버튼(2패스 안 켜고 열기), 1패스 위치 조정 중 표시
+- weldingExecution: 1패스 위치 조정 시 툴 좌표 읽기·각도 검사에 1패스 포함·로그 welding.firstPassShift
+- 버전 1.1.380
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
