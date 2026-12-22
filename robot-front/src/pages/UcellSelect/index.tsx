@@ -1145,17 +1145,19 @@ export const loadSecondPassSettingsInitial = (): SecondPassSettings => {
   }
 };
 // [v1.1.379] 수직 2패스 기본값: 위치·뒤로 0, 조건은 모두 1패스와 같음(시험하며 정할 값)
+// [v1.1.385] 기본값 변경(사용자 2026-12-22 화면 사진, 왼·오 같음): 위치 0, 뒤로 4mm, 전류·전압 1패스와 같음,
+// 20cpm, 평면 삼각파, 폭 4mm, 1.5Hz, 체류 300/300 (이전: 위치·뒤로 0, 나머지 1패스와 같음)
 export const DEFAULT_VERTICAL_SECOND_PASS_SIDE: SecondPassSideSettings = {
   offsetZ: 0,
-  liftZ: 0,
+  liftZ: 4,
   current: null,
   voltage: null,
-  speed: null,
-  weavingType: null,
-  weaveRange: null,
-  weaveFreq: null,
-  weaveLeftStay: null,
-  weaveRightStay: null,
+  speed: 20,
+  weavingType: 'plane_triangle',
+  weaveRange: 4,
+  weaveFreq: 1.5,
+  weaveLeftStay: 300,
+  weaveRightStay: 300,
 };
 export const DEFAULT_VERTICAL_SECOND_PASS_SETTINGS: VerticalSecondPassSettings = {
   enabled: false,
