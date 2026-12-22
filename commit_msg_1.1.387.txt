@@ -1,0 +1,6 @@
+v1.1.387: 파라미터 수정 창 gap·두께 표시 수정
+
+- params ParamEditModal: select value 를 Number(gap_mm)·Number(thickness_mm) 로(서버 Decimal 문자열 '6.0' 이 옵션 '6' 과 안 맞음)
+- 버전 1.1.387
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

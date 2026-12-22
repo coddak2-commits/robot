@@ -150,6 +150,7 @@ interface ModalProps {
   onSaved: () => void;
 }
 
+// [v1.1.387] 서버가 gap·두께를 '6.0'·'20.0' 문자로 보내 선택 칸이 첫 값(0·18)으로 보이던 것 -> Number 로 맞춤(표시만, 저장은 원래도 행 id 로 함)
 const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialThickness, onClose, onSaved }) => {
   const { show: showAlert } = useAlert();
   const [form, setForm] = useState<WeldingParamCreate>({
@@ -212,12 +213,12 @@ const ParamEditModal: React.FC<ModalProps> = ({ param, initialPosture, initialTh
             </select>
           </label>
           <label>갭 (mm)
-            <select value={form.gap_mm} onChange={e => update('gap_mm', parseFloat(e.target.value))} disabled={!!param} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>
+            <select value={Number(form.gap_mm)} onChange={e => update('gap_mm', parseFloat(e.target.value))} disabled={!!param} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>
               {GAP_OPTIONS.map(g => <option key={g} value={g}>{g}</option>)}
             </select>
           </label>
           <label>두께 (mm)
-            <select value={form.thickness_mm} onChange={e => update('thickness_mm', parseFloat(e.target.value))} disabled={!!param} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>
+            <select value={Number(form.thickness_mm)} onChange={e => update('thickness_mm', parseFloat(e.target.value))} disabled={!!param} style={{ width: '100%', padding: 6, background: '#222', color: '#fff', border: '1px solid #555', borderRadius: 4 }}>
               {THICKNESS_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
