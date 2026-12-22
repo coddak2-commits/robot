@@ -596,6 +596,7 @@ private:
     bool m_hasPointGap = false;  // [v1.1.265] teaching_points.gap 칼럼이 있는가
     void ensurePointGapColumn();
     void ensureAppStateTable();  // [v1.1.343]
+    void ensureGapCheckMax8();  // [v1.1.388]
     std::mutex m_mutex;
     std::string m_lastError;
     std::string m_host;

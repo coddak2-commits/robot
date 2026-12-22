@@ -7400,7 +7400,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.387"
+#define APP_VERSION_STRING "1.1.388"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>
@@ -9624,6 +9624,7 @@ bool DatabaseService::connect(const std::string& host,
     std::cout << "[DatabaseService] Connected to MariaDB: " << m_host << ":" << m_port << "/" << m_database << std::endl;
     ensurePointGapColumn();
     ensureAppStateTable();
+    ensureGapCheckMax8();  // [v1.1.388]
     return true;
 }
 // [v1.1.265] teaching_points.gap 칼럼을 없으면 만든다(019). 만들지 못하면(권한 등)
@@ -11094,6 +11095,38 @@ json DatabaseService::getDebugLogs(int limit) {
 bool DatabaseService::clearDebugLogs() {
     std::lock_guard<std::mutex> lock(m_mutex);
     return executeQuery("TRUNCATE TABLE debug_logs");
+}
+// [v1.1.388] gap 최대 8(1.1.386). welding_params·weld_point_gaps 를 처음 만들 때 넣은 CHECK (gap_mm <= 6) 를 8 로 바꾼다.
+// 제한 이름은 DB 가 자동으로 붙인 것(CONSTRAINT_n)이라 기기마다 다를 수 있어 내용(CHECK_CLAUSE)으로 찾는다.
+// 이미 8 이거나 표가 없으면 아무것도 안 함. 실패해도 로그만 남기고 계속(용접에는 영향 없음, gap 6 까지만 등록 가능한 상태로 남음).
+// 예전 DB 백업을 복원하거나 펜던트를 복제해 제한이 되살아나도 다음 코어 시작 때 다시 바꾼다.
+void DatabaseService::ensureGapCheckMax8() {
+    std::vector<std::pair<std::string, std::string>> found;  // 표, 제한 이름
+    MYSQL_RES* result = executeSelect(
+        "SELECT TABLE_NAME, CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS "
+        "WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME IN ('welding_params', 'weld_point_gaps')");
+    if (!result) {
+        FLOG_ERROR("DatabaseService", "gap 제한 확인 실패: " + m_lastError);
+        return;
+    }
+    MYSQL_ROW row;
+    while ((row = mysql_fetch_row(result))) {
+        if (!row[0] || !row[1] || !row[2]) continue;
+        const std::string clause = row[2];
+        if (clause.find("gap_mm") != std::string::npos && clause.find("<= 6") != std::string::npos) {
+            found.emplace_back(row[0], row[1]);
+        }
+    }
+    mysql_free_result(result);
+    for (const auto& f : found) {
+        const std::string q = "ALTER TABLE `" + f.first + "` DROP CONSTRAINT `" + f.second +
+                              "`, ADD CONSTRAINT `chk_" + f.first + "_gap_max8` CHECK (gap_mm >= 0 AND gap_mm <= 8)";
+        if (executeQuery(q)) {
+            FLOG_INFO("DatabaseService", "gap 제한 6 -> 8: " + f.first + " (" + f.second + ")");
+        } else {
+            FLOG_ERROR("DatabaseService", "gap 제한 6 -> 8 실패: " + f.first + " (" + f.second + "): " + m_lastError);
+        }
+    }
 }
 // [v1.1.343] 장비별 저장 값 표(app_state). 없으면 만든다(021 과 별개, 마이그레이션 022 는 기록용).
 // 지금은 터치 보정값(state_key='touch_offset_last')만 쓴다. 값은 화면이 보낸 JSON 문자열 그대로.

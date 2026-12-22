@@ -1,0 +1,7 @@
+v1.1.388: DB gap 제한 8 로 자동 변경, 파라미터 '삭제' -> '비활성'
+
+- core: DatabaseService::ensureGapCheckMax8 (connect 때 information_schema.CHECK_CONSTRAINTS 에서 gap_mm <= 6 찾아 DROP/ADD chk_<표>_gap_max8 <= 8, 실패는 로그만)
+- params 화면: 삭제 버튼·사유 문구 '비활성'
+- 버전 1.1.388
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

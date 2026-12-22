@@ -33,7 +33,8 @@ const ParamsInner: React.FC = () => {
   useEffect(() => { load(); }, [load]);
 
   const handleDeactivate = async (p: WeldingParam) => {
-    const reason = window.prompt(`"${p.posture}/Gap ${p.gap_mm}/${p.thickness_mm}mm" 삭제 사유 (필수):`);
+    // [v1.1.388] '삭제' -> '비활성'(실제로 지우지 않음, '비활성 포함'에서 복원 가능)
+    const reason = window.prompt(`"${p.posture}/Gap ${p.gap_mm}/${p.thickness_mm}mm" 비활성 사유 (필수):`);
     if (!reason) return;
     try {
       await paramApi.deactivate(p.id, reason);
@@ -111,7 +112,7 @@ const ParamsInner: React.FC = () => {
                 {p.active ? (
                   <>
                     <button onClick={() => setEditing(p)} style={btnStyle}>편집</button>
-                    <button onClick={() => handleDeactivate(p)} style={{ ...btnStyle, background: '#a30' }}>삭제</button>
+                    <button onClick={() => handleDeactivate(p)} style={{ ...btnStyle, background: '#a30' }}>비활성</button>
                   </>
                 ) : (
                   <button onClick={() => handleRestore(p)} style={{ ...btnStyle, background: '#07a' }}>복원</button>
