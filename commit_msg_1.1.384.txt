@@ -1,0 +1,6 @@
+v1.1.384: 수직 2패스 회차는 1패스 내림 없이, 2패스만 8mm 내림
+
+- weldingExecution verticalStartDropZ: 실행 목록에 같은 파트의 ' 2패스'(shouldExecute)가 있으면 1패스 시작 내림 0
+- 버전 1.1.384
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

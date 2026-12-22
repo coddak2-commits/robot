@@ -859,7 +859,13 @@ export async function executeWelding(
     const pt = weldingPoints[idx];
     if (!pt || !VERTICAL_START_POINT_IDS.includes(pt.id.toLowerCase())) return 0;
     if (!partBoundaryInfo.partStartIndices.includes(idx)) return 0;
-    return conditionPointAt(idx) === pt ? -dropMm : 0;
+    if (conditionPointAt(idx) !== pt) return 0;
+    // [v1.1.384] 같은 쪽 수직 2패스도 하는 회차면 1패스는 원래 자리에서 시작하고 2패스만 내린다(사용자 요청 2026-12-22).
+    // 2패스를 안 켰거나 '2패스만'(1패스 안 함)이면 지금처럼 내린다
+    const part = executableParts[partBoundaryInfo.pointPartIndices[idx]];
+    if (part && !part.name.endsWith(' 2패스')
+      && executableParts.some(p => p.shouldExecute && p.name === `${part.name} 2패스`)) return 0;
+    return -dropMm;
   };
   if (weldingPoints.length === 0) {
     showAlert('저장된 용접 포인트가 없습니다. (각 파트에 2개 이상 포인트 필요)', {
