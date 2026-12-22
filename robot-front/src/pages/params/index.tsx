@@ -9,7 +9,8 @@ const weaveTypeLabel = (code: number) => WEAVING_TYPE_OPTIONS.find(o => o.code >
 const OTHER_DEVICE_NOTE = ' - 이 기기에만 저장됐습니다. 다른 기기도 같은 값으로 바꾸세요.';
 
 const THICKNESS_OPTIONS = [18, 20, 22, 23];
-const GAP_OPTIONS = [0, 1, 2, 3, 4, 5, 6];
+// [v1.1.386] 7·8 추가(사용자 요청 2026-12-22)
+const GAP_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 const ParamsInner: React.FC = () => {
   const { show: showAlert } = useAlert();

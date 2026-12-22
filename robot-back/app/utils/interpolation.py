@@ -5,14 +5,15 @@ from sqlalchemy.orm import Session
 
 from app.models.welding import WeldingParam, Posture
 
-GAP_MAX = Decimal("6.0")
+# [v1.1.386] 6 -> 8 (사용자 요청 2026-12-22, gap 7·8 행 추가용)
+GAP_MAX = Decimal("8.0")
 GAP_MIN = Decimal("0.0")
 
 
 def clamp_gap(gap: Decimal) -> tuple[Decimal, Optional[str]]:
-    """갭 값을 0~6 범위로 클램프"""
+    """갭 값을 0~GAP_MAX(8) 범위로 클램프"""
     if gap > GAP_MAX:
-        return GAP_MAX, f"Gap {gap}mm > 6mm, clamped to 6mm"
+        return GAP_MAX, f"Gap {gap}mm > {GAP_MAX}mm, clamped to {GAP_MAX}mm"
     if gap < GAP_MIN:
         raise ValueError("Gap cannot be negative")
     return gap, None

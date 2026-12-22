@@ -116,14 +116,14 @@ export function PointItem({
                 <input
                   type="number"
                   min="0"
-                  max="6"
+                  max="8"
                   step="0.1"
                   value={point.gap ? point.gap : ''}
                   placeholder="0"
                   onChange={async e => {
                     e.stopPropagation();
                     const raw = e.target.value;
-                    const newGap = raw === '' ? 0 : Math.min(6, Math.max(0, Number(raw)));
+                    const newGap = raw === '' ? 0 : Math.min(8, Math.max(0, Number(raw))); // [v1.1.386] 최대 6 -> 8
                     onUpdateGap(newGap);
                     // v1.1.168: gap 0(기본값)도 조회하고, 위빙까지 적용한다.
                     if (typeof localStorage !== 'undefined' && localStorage.getItem('gap_token')) {

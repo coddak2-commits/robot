@@ -744,7 +744,7 @@ const PendantInner: React.FC = () => {
           const pt = teachingPoints.find(p => p.id === seg.startId);
           const g = pt?.gap ?? 0;
           const dec = () => updatePointGap(seg.startId, Math.max(0, g - 1));
-          const inc = () => updatePointGap(seg.startId, Math.min(6, g + 1));
+          const inc = () => updatePointGap(seg.startId, Math.min(8, g + 1)); // [v1.1.386] 최대 6 -> 8
           return (
             <div key={seg.key} style={{
               position: 'absolute', left, top, transform: 'translate(-50%, -50%)', transformOrigin: 'center',
@@ -1337,7 +1337,7 @@ const PendantInner: React.FC = () => {
                 style={{ padding: 12, fontSize: 15, background: '#334155', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer' }}
               >취소</button>
               <button onClick={() => {
-                const v = Math.min(6, Math.max(0, parseFloat(gapEditValue) || 0));
+                const v = Math.min(8, Math.max(0, parseFloat(gapEditValue) || 0)); // [v1.1.386] 최대 6 -> 8
                 updatePointGap(gapEditSeg.startId, +v.toFixed(1));
                 setGapEditSeg(null);
               }}

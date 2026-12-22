@@ -18,7 +18,7 @@ export function createPointUpdaters(
   };
   const updatePointGap = (pointId: string, gap: number) => {
     setTeachingPoints(prev =>
-      prev.map(pt => pt.id === pointId ? { ...pt, gap: Math.min(6, Math.max(0, gap)) } : pt)
+      prev.map(pt => pt.id === pointId ? { ...pt, gap: Math.min(8, Math.max(0, gap)) } : pt) // [v1.1.386] 최대 6 -> 8
     );
   };
   const updatePointPosture = (pointId: string, posture: 'vertical' | 'horizontal') => {

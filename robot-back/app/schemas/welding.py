@@ -24,7 +24,7 @@ ALLOWED_OVERRIDE_FIELDS = frozenset({
 # =====================================================================
 class WeldingParamBase(BaseModel):
     posture: Posture
-    gap_mm: Decimal = Field(ge=0, le=6)
+    gap_mm: Decimal = Field(ge=0, le=8)  # [v1.1.386] 6 -> 8
     current_a: int = Field(gt=0)
     voltage_v: Decimal = Field(gt=0)
     speed_cpm: int = Field(gt=0)
@@ -144,7 +144,7 @@ class WeldingJobOut(BaseModel):
 # =====================================================================
 class WeldPointGapCreate(BaseModel):
     point_code: str
-    gap_mm: Decimal = Field(ge=0, le=6)
+    gap_mm: Decimal = Field(ge=0, le=8)  # [v1.1.386] 6 -> 8
     posture: Posture
     thickness_mm: Decimal
 

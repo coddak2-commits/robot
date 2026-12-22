@@ -1,0 +1,7 @@
+v1.1.386: gap 최대 6 -> 8mm
+
+- robot-back: schemas WeldingParamBase·WeldPointGapCreate gap_mm le=8, interpolation GAP_MAX 8
+- params 화면 GAP_OPTIONS 7·8, 펜던트 gap 박스·키패드 최대 8, pointUpdaters·PointItem 최대 8
+- 버전 1.1.386
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
