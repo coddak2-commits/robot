@@ -713,15 +713,14 @@ export async function executeWelding(
     );
   }
   if (hasHorizontalExec) {
-    // [v1.1.382] 수평 각도 맞추기 기록: 티칭 각도(포인트별)와 2패스 각도 칸 값. 1패스는 시작점(P4/P10) 각도로 맞춘다
+    // [v1.1.382] 수평 각도 맞추기 기록: 티칭 각도(포인트별). 1패스·2패스 모두 시작점(P4/P10) 각도로 맞춘다
     const taught = teachingPoints
       .filter(p => ['p4', 'p5', 'p6', 'p10', 'p11', 'p12'].includes(p.id) && p.isSaved && p.tcp)
       .map(p => ({ point: p.id, deg: Number(torchBackDirXZ(p.tcp!, secondPassToolOffset).deg.toFixed(1)) }));
     log_weldingExecution.info(
       'welding.horizontalAngle',
-      `수평 각도: 티칭 ${taught.map(a => `${a.point} ${a.deg}도`).join(', ')} -> 1패스 시작점 각도로 맞춤`
-      + (twoPassHorizontal ? ` / 2패스 시작점 대비 왼쪽 ${twoPassSettings.left.angle ?? 0}도 · 오른쪽 ${twoPassSettings.right.angle ?? 0}도` : ''),
-      { taught, secondPass: twoPassHorizontal ? { left: twoPassSettings.left.angle ?? null, right: twoPassSettings.right.angle ?? null } : null },
+      `수평 각도: 티칭 ${taught.map(a => `${a.point} ${a.deg}도`).join(', ')} -> 시작점(P4/P10) 각도로 맞춤`,
+      { taught },
     );
   }
   if (hasHorizontalExec) {

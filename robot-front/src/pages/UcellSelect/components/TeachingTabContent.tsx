@@ -214,11 +214,6 @@ export function TeachingTabContent({
                 settings={twoPassSettings}
                 onSettingsChange={onTwoPassSettingsChange}
                 disabled={isRunning}
-                startTcps={{
-                  left: teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.tcp ?? null,
-                  right: teachingPoints.find(p => p.id === 'p10' && p.isSaved)?.tcp ?? null,
-                  toolId: teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.toolNum ?? 3,
-                }}
               />
               {/* [v1.1.379] 수직 2패스 */}
               <div className="mt-1.5">

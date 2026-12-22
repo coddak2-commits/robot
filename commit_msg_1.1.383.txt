@@ -1,0 +1,9 @@
+v1.1.383: 2패스 각도 ± 칸 삭제, 1패스 위치 저장값 초기화
+
+- SecondPassSideSettings.angle 삭제, addSecondPasses 2패스 각도 = 시작점 각도. setTorchAngleXZ·1패스 각도 맞추기는 유지
+- TwoPassControl: 2패스 각도 칸·startTcps·시작점 각도 표시 삭제. 펜던트·셀 화면 startTcps 삭제
+- 1패스 위치 저장 키 vot.horizontalFirstPassShift -> .v2 (예전 저장값 무시, 기본 -4.5mm)
+- 기록: 프로젝트 문서 claude/two-pass-angle-archive.md
+- 버전 1.1.383
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

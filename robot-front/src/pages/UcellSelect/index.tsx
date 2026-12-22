@@ -1062,9 +1062,6 @@ export interface SecondPassSideSettings {
   // [v1.1.290] 체류(ms). 왼쪽 수평([P4,P5,P6]) 기준. 오른쪽 수평은 1패스처럼 좌우를 바꿔 넣는다
   weaveLeftStay: number | null;
   weaveRightStay: number | null;
-  // [v1.1.382] 수평 2패스 토치 각도(바닥판에서 잰 작업각). 시작점(P4/P10) 티칭 각도 대비 ±도(-30~30).
-  // null·0 = 시작점 각도와 같음. 수직에는 안 씀. 다른 2패스 값처럼 저장 안 함
-  angle?: number | null;
   // [v1.1.380] 수평 1패스 위치(mm). 2패스와 같은 방식, 2패스를 안 켜도 적용. 수직에는 안 씀. 이 기기에 저장(아래 save/load)
   // [v1.1.381] 1패스 뒤로는 뺌(사용자 결정 2026-12-21)
   firstOffsetZ?: number;
@@ -1103,7 +1100,6 @@ export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
   speed: 44,
   weavingType: 'plane_triangle',
   weaveRange: 1,
-  angle: null,
   weaveFreq: 1.5,
   weaveLeftStay: 0,
   weaveRightStay: 0,
@@ -1114,7 +1110,8 @@ export const DEFAULT_SECOND_PASS_SETTINGS: SecondPassSettings = {
 };
 // [v1.1.380] 수평 1패스 위치(사용자 요청 2026-12-21). 2패스 조건 창에서 넣고, 화면을 다시 열어도 유지(브라우저 저장).
 // 펜던트는 재부팅 때 autostart.sh 가 브라우저 데이터를 지워 0 으로 돌아간다.
-const FIRST_PASS_SHIFT_KEY = 'vot.horizontalFirstPassShift';
+// [v1.1.383] 키 이름 변경: 1.1.380 때(기본 0) 저장해 둔 값이 남아 새 기본값 -4.5mm 가 안 나오는 기기가 있어, 예전 저장값은 안 읽는다
+const FIRST_PASS_SHIFT_KEY = 'vot.horizontalFirstPassShift.v2';
 const clampMm = (v: unknown, min: number, max: number): number => {
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : 0;
@@ -1307,10 +1304,9 @@ export const addSecondPasses = (
       const s = groupIndex === 2 ? all.right : all.left;
       const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;
       const liftZ = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;
-      // [v1.1.382] 2패스 각도 = 시작점(P4/P10) 티칭 각도 + 칸 값(±). 먼저 자세를 돌리고, 위치·뒤로는 돌린 토치 방향 기준
-      const dAngle = s.angle !== null && s.angle !== undefined && Number.isFinite(s.angle)
-        ? Math.min(30, Math.max(-30, s.angle)) : 0;
-      const angle = startDeg !== null ? startDeg + dAngle : null;
+      // [v1.1.382] 2패스도 시작점(P4/P10) 티칭 각도로 맞춤. 먼저 자세를 돌리고, 위치·뒤로는 돌린 토치 방향 기준
+      // [v1.1.383] 2패스 각도 ± 칸은 뺌(기록 claude/two-pass-angle-archive.md)
+      const angle = startDeg;
       result.push(copyAsSecondPass(part, s, groupIndex === 2, anyOnly ? hOnly : true, tcp0 => {
         const tcp = angle !== null ? (setTorchAngleXZ(tcp0, toolOffset, angle) ?? tcp0) : tcp0;
         const d = torchBackDirXZ(tcp, toolOffset);
