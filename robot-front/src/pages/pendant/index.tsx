@@ -1098,6 +1098,11 @@ const PendantInner: React.FC = () => {
           onSettingsChange={setTwoPassSettings}
           disabled={isWelding}
           hideSummary
+          startTcps={{
+            left: teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.tcp ?? null,
+            right: teachingPoints.find(p => p.id === 'p10' && p.isSaved)?.tcp ?? null,
+            toolId: teachingPoints.find(p => p.id === 'p4' && p.isSaved)?.toolNum ?? 3,
+          }}
         />
         {/* [v1.1.379] 수직 2패스 (gap 큰 블록 시험용) */}
         <VerticalTwoPassControl

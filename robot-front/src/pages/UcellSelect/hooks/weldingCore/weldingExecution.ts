@@ -670,7 +670,9 @@ export async function executeWelding(
   // [v1.1.334] 2패스 위치·뒤로 방향을 포인트마다 계산하려고 툴 좌표를 아크 켜기 전에 읽는다.
   // 3번 시도해도 실패하면 1패스도 시작하지 않는다(1패스만 끝나고 2패스를 못 하는 상황을 막음).
   let secondPassToolOffset: ToolOffsetXYZ | null = null;
-  if (twoPassHorizontal || twoPassVertical || firstPassShift) {
+  // [v1.1.382] 수평 1패스 각도 맞추기(시작점 P4/P10 각도)를 늘 하므로 수평 파트가 있으면 툴 좌표를 읽는다
+  const hasHorizontalExec = getExecutableParts(teachingPoints, partWeldEnabled).some(p => p.shouldExecute && isHorizontalPart(p));
+  if (twoPassHorizontal || twoPassVertical || firstPassShift || hasHorizontalExec) {
     const toolId = teachingPoints.find(p => (p.id === 'p4' || p.id === 'p3') && p.isSaved)?.toolNum ?? 3;
     for (let attempt = 1; attempt <= 3 && !secondPassToolOffset; attempt++) {
       try {
@@ -710,13 +712,24 @@ export async function executeWelding(
       { left: { offsetZ: l.firstOffsetZ ?? 0 }, right: { offsetZ: r.firstOffsetZ ?? 0 } },
     );
   }
-  if (twoPassHorizontal || firstPassShift) {
+  if (hasHorizontalExec) {
+    // [v1.1.382] 수평 각도 맞추기 기록: 티칭 각도(포인트별)와 2패스 각도 칸 값. 1패스는 시작점(P4/P10) 각도로 맞춘다
+    const taught = teachingPoints
+      .filter(p => ['p4', 'p5', 'p6', 'p10', 'p11', 'p12'].includes(p.id) && p.isSaved && p.tcp)
+      .map(p => ({ point: p.id, deg: Number(torchBackDirXZ(p.tcp!, secondPassToolOffset).deg.toFixed(1)) }));
+    log_weldingExecution.info(
+      'welding.horizontalAngle',
+      `수평 각도: 티칭 ${taught.map(a => `${a.point} ${a.deg}도`).join(', ')} -> 1패스 시작점 각도로 맞춤`
+      + (twoPassHorizontal ? ` / 2패스 시작점 대비 왼쪽 ${twoPassSettings.left.angle ?? 0}도 · 오른쪽 ${twoPassSettings.right.angle ?? 0}도` : ''),
+      { taught, secondPass: twoPassHorizontal ? { left: twoPassSettings.left.angle ?? null, right: twoPassSettings.right.angle ?? null } : null },
+    );
+  }
+  if (hasHorizontalExec) {
     // [v1.1.334] 포인트별 토치 각도 기록 + 이상하면(바닥에서 20~85도 밖) 시작 안 함
     // [v1.1.380] 수평 1패스 위치 조정 중이면 1패스 포인트도 같이 본다(같은 토치 방향 계산을 씀)
     const angles: { point: string; deg: number }[] = [];
     for (const part of executableParts) {
       if (!part.shouldExecute || !isHorizontalPart(part)) continue;
-      if (!part.name.endsWith(' 2패스') && !firstPassShift) continue;
       for (const pt of part.savedPoints) {
         if (!pt.tcp) continue;
         angles.push({ point: pt.id, deg: Number(torchBackDirXZ(pt.tcp, secondPassToolOffset).deg.toFixed(1)) });
@@ -724,13 +737,13 @@ export async function executeWelding(
     }
     log_weldingExecution.info(
       'welding.twoPassAngle',
-      `2패스 포인트별 토치 각도(바닥에서): ${angles.map(a => `${a.point} ${a.deg}도`).join(', ')}`,
+      `수평 포인트별 토치 각도(바닥에서, 맞춘 뒤): ${angles.map(a => `${a.point} ${a.deg}도`).join(', ')}`,
       { angles, toolOffset: secondPassToolOffset },
     );
     const bad = angles.filter(a => !(a.deg >= 20 && a.deg <= 85));
     if (bad.length > 0) {
       showAlert(
-        `2패스 토치 각도 계산값이 이상해 시작하지 않습니다: ${bad.map(a => `${a.point} ${a.deg}도`).join(', ')}\n`
+        `수평 토치 각도 계산값이 이상해 시작하지 않습니다: ${bad.map(a => `${a.point} ${a.deg}도`).join(', ')}\n`
         + '툴 좌표(툴 번호·값)를 확인하세요.',
         { type: 'error', title: '용접 시작 안 함' },
       );

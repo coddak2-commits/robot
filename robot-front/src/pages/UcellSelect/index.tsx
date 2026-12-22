@@ -1020,6 +1020,36 @@ export const torchBackDirXZ = (
   if (!(len > 1e-6)) return fixed();
   return { bx: bx / len, bz: bz / len, deg: (Math.atan2(bz, bx) * 180) / Math.PI, fromTool: true };
 };
+// [v1.1.382] 토치 작업각(torchBackDirXZ 의 deg, 바닥판에서)을 targetDeg 로 맞춘 tcp. 위치(x,y,z = 와이어 끝)는 그대로,
+// 자세만 베이스 Y 축(수평 용접선) 둘레로 돌린다. 회전 순서는 torchBackDirXZ 와 같은 R = Rz*Ry*Rx.
+// 툴 좌표가 없으면(방향 계산 불가) null.
+export const setTorchAngleXZ = <T extends { rx: number; ry: number; rz: number }>(
+  tcp: T,
+  toolOffset: ToolOffsetXYZ | null | undefined,
+  targetDeg: number,
+): T | null => {
+  const cur = torchBackDirXZ(tcp, toolOffset);
+  if (!cur.fromTool || !Number.isFinite(targetDeg)) return null;
+  const r = Math.PI / 180;
+  const cx = Math.cos(tcp.rx * r), sx = Math.sin(tcp.rx * r);
+  const cy = Math.cos(tcp.ry * r), sy = Math.sin(tcp.ry * r);
+  const cz = Math.cos(tcp.rz * r), sz = Math.sin(tcp.rz * r);
+  const R = [
+    [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+    [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+    [-sy, cy * sx, cy * cx],
+  ];
+  // 토치 뒤 방향 b 의 (x,z) 각도를 delta 만큼 올리는 회전(베이스 Y 축)
+  const delta = (targetDeg - cur.deg) * r;
+  const c = Math.cos(delta), s = Math.sin(delta);
+  const M = [[c, 0, -s], [0, 1, 0], [s, 0, c]];
+  const P = M.map(row => [0, 1, 2].map(j => row[0] * R[0][j] + row[1] * R[1][j] + row[2] * R[2][j]));
+  // 로봇이 주는 값과 같은 -180~180 범위로 둔다(atan2·asin 결과 그대로)
+  const ry = Math.asin(Math.max(-1, Math.min(1, -P[2][0]))) / r;
+  const rx = Math.atan2(P[2][1], P[2][2]) / r;
+  const rz = Math.atan2(P[1][0], P[0][0]) / r;
+  return { ...tcp, rx: +rx.toFixed(3), ry: +ry.toFixed(3), rz: +rz.toFixed(3) };
+};
 export interface SecondPassSideSettings {
   offsetZ: number;
   liftZ: number;
@@ -1032,6 +1062,9 @@ export interface SecondPassSideSettings {
   // [v1.1.290] 체류(ms). 왼쪽 수평([P4,P5,P6]) 기준. 오른쪽 수평은 1패스처럼 좌우를 바꿔 넣는다
   weaveLeftStay: number | null;
   weaveRightStay: number | null;
+  // [v1.1.382] 수평 2패스 토치 각도(바닥판에서 잰 작업각). 시작점(P4/P10) 티칭 각도 대비 ±도(-30~30).
+  // null·0 = 시작점 각도와 같음. 수직에는 안 씀. 다른 2패스 값처럼 저장 안 함
+  angle?: number | null;
   // [v1.1.380] 수평 1패스 위치(mm). 2패스와 같은 방식, 2패스를 안 켜도 적용. 수직에는 안 씀. 이 기기에 저장(아래 save/load)
   // [v1.1.381] 1패스 뒤로는 뺌(사용자 결정 2026-12-21)
   firstOffsetZ?: number;
@@ -1070,6 +1103,7 @@ export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
   speed: 44,
   weavingType: 'plane_triangle',
   weaveRange: 1,
+  angle: null,
   weaveFreq: 1.5,
   weaveLeftStay: 0,
   weaveRightStay: 0,
@@ -1226,7 +1260,9 @@ export const addSecondPasses = (
   const verticalEnabled = !!vertical?.enabled && !hasCornerParts();
   // [v1.1.380] 수평 1패스 위치. 2패스는 옮기기 전(원래) 1패스 포인트에서 만든다(2패스 값은 원래 이음 기준).
   const firstShift = hasFirstPassShift(all);
-  if (!horizontalEnabled && !verticalEnabled && !firstShift) return executableParts;
+  // [v1.1.382] 수평 각도 맞추기: 툴 좌표가 있으면(실제 용접) 늘 한다. 미리보기(pathFinding)는 툴 좌표가 없어 안 함(배열 길이는 같음)
+  const unifyAngle = !!toolOffset;
+  if (!horizontalEnabled && !verticalEnabled && !firstShift && !unifyAngle) return executableParts;
   const groups = getPartEnableGroups();
   // [v1.1.339] 2패스만: 1패스 파트는 실행 안 함(shouldExecute false 로 남겨 순서만 유지).
   // 2패스는 1패스 포인트(터치 보정 포함)를 복사해 만들므로 원래 파트의 shouldExecute 로 판단한다.
@@ -1237,23 +1273,33 @@ export const addSecondPasses = (
   for (const part of executableParts) {
     const groupIndex = groups.findIndex(g => part.pointIds.every(p => g.includes(p)));
     let firstPart = part;
-    if (firstShift && (groupIndex === 0 || groupIndex === 2)) {
-      const fs = groupIndex === 2 ? all.right : all.left;
-      const fo = clampMm(fs.firstOffsetZ ?? 0, -10, 10);
-      if (fo !== 0) {
-        firstPart = {
-          ...part,
-          savedPoints: part.savedPoints.map(pt => {
-            if (!pt.tcp) return pt;
-            const d = torchBackDirXZ(pt.tcp, toolOffset);
-            return {
-              ...pt,
-              joints: null,
-              tcp: { ...pt.tcp, x: pt.tcp.x - fo * d.bz, z: pt.tcp.z + fo * d.bx },
-            };
-          }),
-        };
-      }
+    const isHorizontal = groupIndex === 0 || groupIndex === 2;
+    // [v1.1.382] 수평 시작점(P4 / P10) 티칭 작업각. 1패스 P5·P6(P11·P12)를 이 각도로 맞추고(사용자 결정 2026-12-22, 항상),
+    // 2패스도 2패스 각도 칸이 비어 있으면 이 각도로 맞춘다. 와이어 끝 자리는 그대로.
+    const startTcp = isHorizontal && unifyAngle ? part.savedPoints.find(pt => pt.tcp)?.tcp : undefined;
+    const startDir = startTcp ? torchBackDirXZ(startTcp, toolOffset) : null;
+    const startDeg = startDir?.fromTool ? startDir.deg : null;
+    const fs = groupIndex === 2 ? all.right : all.left;
+    const fo = isHorizontal && firstShift ? clampMm(fs.firstOffsetZ ?? 0, -10, 10) : 0;
+    if (isHorizontal && (fo !== 0 || startDeg !== null)) {
+      firstPart = {
+        ...part,
+        savedPoints: part.savedPoints.map(pt => {
+          if (!pt.tcp) return pt;
+          let tcp = pt.tcp;
+          let changed = false;
+          if (startDeg !== null && Math.abs(torchBackDirXZ(tcp, toolOffset).deg - startDeg) >= 0.05) {
+            const rot = setTorchAngleXZ(tcp, toolOffset, startDeg);
+            if (rot) { tcp = rot; changed = true; }
+          }
+          if (fo !== 0) {
+            const d = torchBackDirXZ(tcp, toolOffset);
+            tcp = { ...tcp, x: tcp.x - fo * d.bz, z: tcp.z + fo * d.bx };
+            changed = true;
+          }
+          return changed ? { ...pt, joints: null, tcp } : pt;
+        }),
+      };
     }
     result.push(anyOnly ? { ...firstPart, shouldExecute: false } : firstPart);
     if (!part.shouldExecute) continue;
@@ -1261,7 +1307,12 @@ export const addSecondPasses = (
       const s = groupIndex === 2 ? all.right : all.left;
       const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;
       const liftZ = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;
-      result.push(copyAsSecondPass(part, s, groupIndex === 2, anyOnly ? hOnly : true, tcp => {
+      // [v1.1.382] 2패스 각도 = 시작점(P4/P10) 티칭 각도 + 칸 값(±). 먼저 자세를 돌리고, 위치·뒤로는 돌린 토치 방향 기준
+      const dAngle = s.angle !== null && s.angle !== undefined && Number.isFinite(s.angle)
+        ? Math.min(30, Math.max(-30, s.angle)) : 0;
+      const angle = startDeg !== null ? startDeg + dAngle : null;
+      result.push(copyAsSecondPass(part, s, groupIndex === 2, anyOnly ? hOnly : true, tcp0 => {
+        const tcp = angle !== null ? (setTorchAngleXZ(tcp0, toolOffset, angle) ?? tcp0) : tcp0;
         const d = torchBackDirXZ(tcp, toolOffset);
         return {
           ...tcp,

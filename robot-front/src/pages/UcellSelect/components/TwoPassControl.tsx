@@ -4,7 +4,8 @@
 // [v1.1.320] 왼쪽/오른쪽 수평을 탭으로 나눠 따로 입력한다. 위빙 종류도 2패스만 바꿀 수 있다.
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift } from '..';
+import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift, torchBackDirXZ } from '..';
+import { getToolCoordWithID } from '../../../lib';
 // [v1.1.380] 수평 창에 '1패스 위치'(2패스를 안 켜도 적용, 이 기기에 저장). '조건' 버튼으로 2패스를 안 켜고도 연다.
 // [v1.1.379] 수직 2패스도 같은 팝업을 쓴다(kind='vertical'). 펜던트·셀 화면은 아래 VerticalTwoPassControl 을 쓴다.
 
@@ -16,7 +17,8 @@ const SIDE_LABEL: Record<Kind, Record<Side, string>> = {
   vertical: { left: '왼쪽 수직 (P1~P3)', right: '오른쪽 수직 (P7~P9)' },
 };
 
-const FIELDS: { key: FieldKey; label: string; unit: string; min: number; max: number; nullable: boolean }[] = [
+// [v1.1.382] emptyLabel: 비었을 때 표시(기본 '1패스와 같음')
+const FIELDS: { key: FieldKey; label: string; unit: string; min: number; max: number; nullable: boolean; emptyLabel?: string }[] = [
   // [v1.1.380] 수평 1패스 위치 (수평 창에만). [v1.1.381] 1패스 뒤로는 뺌
   { key: 'firstOffsetZ', label: '1패스 위치 (- 아래 / + 위)', unit: 'mm', min: -10, max: 10, nullable: false },
   // [v1.1.321] 바닥과 앞판 사이 45도 방향으로 떨어지는 거리
@@ -25,6 +27,8 @@ const FIELDS: { key: FieldKey; label: string; unit: string; min: number; max: nu
   { key: 'offsetZ', label: '위치 (- 아래 / + 위)', unit: 'mm', min: -10, max: 10, nullable: false },
   // [v1.1.325] 토치를 위로만 올림(자세 그대로). 와이어가 올린 만큼 더 남는다
   { key: 'liftZ', label: '뒤로 (토치 방향)', unit: 'mm', min: 0, max: 10, nullable: false },
+  // [v1.1.382] 수평 2패스 토치 각도(바닥판에서). 수평 창에만
+  { key: 'angle', label: '2패스 각도 (시작점 대비 ±)', unit: '도', min: -30, max: 30, nullable: true, emptyLabel: '시작점과 같음' },
   { key: 'current', label: '전류', unit: 'A', min: 50, max: 500, nullable: true },
   { key: 'voltage', label: '전압', unit: 'V', min: 10, max: 50, nullable: true },
   { key: 'speed', label: '속도', unit: 'cpm', min: 5, max: 100, nullable: true },
@@ -47,7 +51,8 @@ const summarizeSide = (s: SecondPassSideSettings): string => {
   if (s.weaveLeftStay !== null || s.weaveRightStay !== null)
     parts.push(`체류 ${s.weaveLeftStay ?? '-'}/${s.weaveRightStay ?? '-'}`);
   const lift = Number.isFinite(s.liftZ) && s.liftZ > 0 ? ` · 뒤로 ${s.liftZ}mm` : '';
-  return `위치 ${s.offsetZ}mm${lift} · ${parts.length ? parts.join('/') : '1패스 조건'}`;
+  const ang = s.angle !== null && s.angle !== undefined && s.angle !== 0 ? ` · 각도 ${s.angle > 0 ? '+' : ''}${s.angle}도` : '';
+  return `위치 ${s.offsetZ}mm${lift}${ang} · ${parts.length ? parts.join('/') : '1패스 조건'}`;
 };
 
 export const summarizeSecondPass = (s: SecondPassSettings): string =>
@@ -63,7 +68,11 @@ interface TwoPassControlProps {
   hideSummary?: boolean;
   /** [v1.1.379] 'vertical' 이면 수직 2패스 글·기본값 */
   kind?: Kind;
+  /** [v1.1.382] 수평: 창을 열 때 시작점(P4 / P10) 티칭 각도를 보여 주려고 넘기는 자세와 툴 번호 */
+  startTcps?: { left?: TcpAngle | null; right?: TcpAngle | null; toolId?: number };
 }
+type TcpAngle = { rx: number; ry: number; rz: number };
+type StartAngles = { status: 'idle' | 'loading' | 'ok' | 'error'; left: number | null; right: number | null };
 
 export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   enabled,
@@ -73,18 +82,42 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   disabled = false,
   hideSummary = false,
   kind = 'horizontal',
+  startTcps,
 }) => {
   const isVertical = kind === 'vertical';
   const defaults = isVertical ? DEFAULT_VERTICAL_SECOND_PASS_SIDE : DEFAULT_SECOND_PASS_SIDE;
-  const fields = isVertical ? FIELDS.filter(f => f.key !== 'firstOffsetZ') : FIELDS;
+  const fields = isVertical ? FIELDS.filter(f => f.key !== 'firstOffsetZ' && f.key !== 'angle') : FIELDS;
   const firstShiftOn = !isVertical && hasFirstPassShift(settings);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<SecondPassSettings>(settings);
   const [side, setSide] = useState<Side>('left');
   const [activeKey, setActiveKey] = useState<FieldKey>('offsetZ');
   const [buffer, setBuffer] = useState('');
+  const [startAngles, setStartAngles] = useState<StartAngles>({ status: 'idle', left: null, right: null });
+
+  // [v1.1.382] 시작점 티칭 각도: 로봇에서 툴 좌표를 읽어 용접 때와 같은 식(torchBackDirXZ)으로 계산
+  const loadStartAngles = async () => {
+    if (isVertical || !startTcps) return;
+    setStartAngles({ status: 'loading', left: null, right: null });
+    try {
+      const tc = await getToolCoordWithID(startTcps.toolId ?? 3);
+      const c = tc?.coord;
+      if (!(Array.isArray(c) && c.length >= 3 && c.slice(0, 3).every(v => Number.isFinite(v)) && Math.hypot(c[0], c[1], c[2]) > 1))
+        throw new Error('tool coord');
+      const t = { x: c[0], y: c[1], z: c[2] };
+      const deg = (p?: TcpAngle | null) => {
+        if (!p) return null;
+        const d = torchBackDirXZ(p, t);
+        return d.fromTool ? +d.deg.toFixed(1) : null;
+      };
+      setStartAngles({ status: 'ok', left: deg(startTcps.left), right: deg(startTcps.right) });
+    } catch {
+      setStartAngles({ status: 'error', left: null, right: null });
+    }
+  };
 
   const openPopup = () => {
+    void loadStartAngles();
     setDraft(settings);
     setSide('left');
     const firstKey: FieldKey = isVertical ? 'offsetZ' : 'firstOffsetZ';
@@ -236,10 +269,29 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
                 <>
                   체류는 양쪽 모두 왼쪽 수평(P4~P6) 기준으로 입력하고, 오른쪽 수평은 좌우를 바꿔 넣습니다.<br />
                   위치는 와이어 길이는 그대로 두고 닿는 자리만 옮깁니다. - 는 아래(바닥 쪽), + 는 위(앞판 쪽)를 쏩니다.<br />
-                  뒤로는 토치가 기울어진 선(포인트마다 로봇 자세로 계산)을 따라 뺍니다. 와이어가 닿는 자리는 같고, 뺀 만큼 와이어가 더 남습니다.
+                  뒤로는 토치가 기울어진 선(포인트마다 로봇 자세로 계산)을 따라 뺍니다. 와이어가 닿는 자리는 같고, 뺀 만큼 와이어가 더 남습니다.<br />
+                  각도는 바닥판에서 잰 토치 기울기입니다(0 = 앞판 정면, 90 = 바로 위에서 내려다봄, 클수록 아래판 쪽).<br />
+                  수평 1패스는 늘 시작점(P4 / P10) 티칭 각도로 P5·P6 / P11·P12 를 맞춥니다. 2패스 각도는 그 시작점 각도에 더하는 값(- 눕힘 / + 세움)이고, 비우면 시작점 각도와 같습니다. 와이어 끝 자리는 그대로입니다. 처음엔 드라이런으로 확인하세요.
                 </>
               )}
             </div>
+            {!isVertical && startTcps && (() => {
+              const cur = commitBuffer(draft, side, activeKey, buffer);
+              const fmt = (sd: Side, pid: string) => {
+                const base = startAngles[sd];
+                if (startAngles.status === 'loading') return `${pid} 읽는 중`;
+                if (startAngles.status !== 'ok') return `${pid} 확인 불가`;
+                if (base === null) return `${pid} 없음`;
+                const dv = cur[sd].angle ?? 0;
+                return `${pid} ${base}도 → 2패스 ${+(base + dv).toFixed(1)}도`;
+              };
+              return (
+                <div style={{ fontSize: 13, fontWeight: 'bold', color: '#fde68a', background: '#422006', borderRadius: 8, padding: '6px 8px', marginBottom: 10, lineHeight: 1.4 }}>
+                  시작점 티칭 각도(1패스): 왼쪽 {fmt('left', 'P4')} · 오른쪽 {fmt('right', 'P10')}
+                  {startAngles.status === 'error' && <><br />로봇에서 툴 좌표를 못 읽었습니다. 로봇 연결 후 창을 다시 여세요.</>}
+                </div>
+              );
+            })()}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>
               {(['left', 'right'] as Side[]).map(sd => (
                 <button key={sd} onClick={() => selectSide(sd)}
@@ -268,7 +320,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
                     >
                       <span>{isVertical && f.key === 'offsetZ' ? '위치 (- 옆판 쪽 / + 앞판 쪽)' : f.label}</span>
                       <span style={{ fontWeight: 'bold', color: value === '' ? '#94a3b8' : '#fff' }}>
-                        {value === '' ? (f.nullable ? '1패스와 같음' : '-') : `${value} ${f.unit}`}
+                        {value === '' ? (f.nullable ? (f.emptyLabel ?? '1패스와 같음') : '-') : `${value} ${f.unit}`}
                       </span>
                     </button>
                   );
@@ -291,14 +343,17 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
                     <button key={k} onClick={() => pressKey(k)} style={btn}>{k}</button>
                   ))}
                 </div>
-                {(activeKey === 'offsetZ' || activeKey === 'firstOffsetZ') && (
+                {(activeKey === 'offsetZ' || activeKey === 'firstOffsetZ' || activeKey === 'angle') && (
                   <button onClick={() => pressKey('±')}
                     style={{ ...btn, fontSize: 16, padding: '10px 0', background: '#334155' }}
                   >± (부호 바꾸기)</button>
                 )}
                 <button onClick={() => setBuffer('')}
                   style={{ ...btn, fontSize: 14, padding: '10px 0', background: '#334155' }}
-                >{FIELDS.find(f => f.key === activeKey)?.nullable ? '비우기 (1패스와 같음)' : `기본값 (${defaults[activeKey] ?? 0}mm)`}</button>
+                >{(() => {
+                  const af = FIELDS.find(f => f.key === activeKey);
+                  return af?.nullable ? `비우기 (${af.emptyLabel ?? '1패스와 같음'})` : `기본값 (${defaults[activeKey] ?? 0}mm)`;
+                })()}</button>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 14 }}>

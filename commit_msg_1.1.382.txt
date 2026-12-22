@@ -1,0 +1,9 @@
+v1.1.382: 수평 토치 각도 맞추기(1패스 시작점 각도, 2패스 ±)
+
+- UcellSelect: setTorchAngleXZ(베이스 Y 축 회전, tcp 위치 유지, R=Rz*Ry*Rx), addSecondPasses 가 툴 좌표 있을 때 수평 1패스를 시작점(P4/P10) 각도로, 2패스는 시작점 각도 + angle(±30)로 회전 후 위치·뒤로
+- SecondPassSideSettings.angle(기본 null). TwoPassControl: 수평 창 '2패스 각도 (시작점 대비 ±)' 칸, 창 열 때 시작점 각도·2패스 각도 표시(startTcps prop, 툴 좌표 조회), 요약에 각도
+- 펜던트·셀 화면 TwoPassControl 에 startTcps(P4/P10 tcp, 툴 번호)
+- weldingExecution: 수평 파트 있으면 툴 좌표 읽기, 각도 검사 수평 전체, 로그 welding.horizontalAngle
+- 버전 1.1.382
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
