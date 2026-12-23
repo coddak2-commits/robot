@@ -1,0 +1,7 @@
+v1.1.391: 오른쪽 토치 자세를 왼쪽 좌우 대칭으로
+
+- UcellSelect: RIGHT_MIRROR_SOURCE, mirrorTorchFromLeft (베이스 XZ 면 대칭, TCP 둘레 최소 회전)
+- weldingExecution: applyRightMirror (IK 확인, 실패 파트는 티칭 자세), 오른쪽 파트도 툴 좌표 읽음
+- 버전 1.1.391
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

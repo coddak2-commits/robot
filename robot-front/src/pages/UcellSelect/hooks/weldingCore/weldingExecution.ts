@@ -1,4 +1,4 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ, hasFirstPassShift, verticalSideOn } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ, hasFirstPassShift, verticalSideOn, ExecutablePart, RIGHT_MIRROR_SOURCE, mirrorTorchFromLeft } from '../..';
 import { getToolCoordWithID } from '../../../../lib';
 import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
@@ -549,6 +549,69 @@ function partWirePlan(point: TeachingPoint): { retractMm: number; feedMm: number
   if (VERTICAL_POINT_NUMBERS.includes(n)) return VERTICAL_WIRE_PLAN;
   return HORIZONTAL_WIRE_PLAN[id] ?? HORIZONTAL_WIRE_DEFAULT;
 }
+// [v1.1.391] 오른쪽 토치 자세를 왼쪽 좌우 대칭으로(항상, UcellSelect mirrorTorchFromLeft 주석 참고).
+// 바꾼 자세마다 관절 계산(IK, 티칭 관절 기준)을 해 보고, 한 포인트라도 안 되면 그 파트는 티칭 자세 그대로 둔다
+// (사용자 결정 2026-12-23). 된 파트는 관절도 IK 결과로 바꾼다(관절을 쓰는 전환 이동도 바뀐 자세로 가도록).
+// 2패스는 이 결과를 복사해 만들므로 같이 바뀐다. 실행 안 하는 파트는 그대로.
+async function applyRightMirror(
+  parts: ExecutablePart[],
+  teachingPoints: TeachingPoint[],
+  toolOffset: ToolOffsetXYZ,
+): Promise<ExecutablePart[]> {
+  const out: ExecutablePart[] = [];
+  for (const part of parts) {
+    const isRight = part.savedPoints.some(pt => !!RIGHT_MIRROR_SOURCE[pt.id.toLowerCase()]);
+    if (!part.shouldExecute || !isRight) {
+      out.push(part);
+      continue;
+    }
+    const changed: TeachingPoint[] = [];
+    const info: { point: string; from: string; rotDeg: number; maxJointDeg: number }[] = [];
+    let fail: string | null = null;
+    for (const pt of part.savedPoints) {
+      const src = RIGHT_MIRROR_SOURCE[pt.id.toLowerCase()];
+      if (!src) {
+        changed.push(pt);
+        continue;
+      }
+      const left = teachingPoints.find(p => p.id.toLowerCase() === src && p.isSaved && p.tcp);
+      if (!pt.tcp || !left?.tcp) {
+        fail = `${pt.id}: 짝 ${src} 티칭 없음`;
+        break;
+      }
+      const m = mirrorTorchFromLeft(pt.tcp, left.tcp, toolOffset);
+      if (!m) {
+        fail = `${pt.id}: 토치 방향 계산 안 됨`;
+        break;
+      }
+      const ref = pt.joints && pt.joints.length === 6 ? pt.joints : null;
+      const pose = [m.tcp.x, m.tcp.y, m.tcp.z, m.tcp.rx, m.tcp.ry, m.tcp.rz];
+      const joints = ref ? await getInverseKin(pose, ref) : null;
+      if (!ref || !joints) {
+        fail = `${pt.id}: 관절 계산(IK) 안 됨`;
+        break;
+      }
+      const maxJointDeg = Math.max(...joints.map((j, i) => Math.abs(j - ref[i])));
+      info.push({ point: pt.id, from: src, rotDeg: +m.rotDeg.toFixed(1), maxJointDeg: +maxJointDeg.toFixed(1) });
+      changed.push({ ...pt, tcp: m.tcp, joints });
+    }
+    if (fail) {
+      log_weldingExecution.warn(
+        'welding.rightMirror.skip',
+        `오른쪽 좌우 대칭 안 함: ${part.name} (${fail}) -> 티칭 자세 그대로`,
+      );
+      out.push(part);
+    } else {
+      log_weldingExecution.info(
+        'welding.rightMirror',
+        `오른쪽 좌우 대칭: ${part.name} ${info.map(a => `${a.point}<-${a.from} 회전 ${a.rotDeg}도, 관절 최대 ${a.maxJointDeg}도`).join(' / ')}`,
+        { points: info },
+      );
+      out.push({ ...part, savedPoints: changed });
+    }
+  }
+  return out;
+}
 async function runWirePulse(
   direction: WireDirection,
   amountMm: number,
@@ -672,7 +735,10 @@ export async function executeWelding(
   let secondPassToolOffset: ToolOffsetXYZ | null = null;
   // [v1.1.382] 수평 1패스 각도 맞추기(시작점 P4/P10 각도)를 늘 하므로 수평 파트가 있으면 툴 좌표를 읽는다
   const hasHorizontalExec = getExecutableParts(teachingPoints, partWeldEnabled).some(p => p.shouldExecute && isHorizontalPart(p));
-  if (twoPassHorizontal || twoPassVertical || firstPassShift || hasHorizontalExec) {
+  // [v1.1.391] 오른쪽 좌우 대칭(applyRightMirror)도 툴 좌표가 필요하다
+  const hasRightExec = getExecutableParts(teachingPoints, partWeldEnabled)
+    .some(p => p.shouldExecute && p.pointIds.some(id => !!RIGHT_MIRROR_SOURCE[id.toLowerCase()]));
+  if (twoPassHorizontal || twoPassVertical || firstPassShift || hasHorizontalExec || hasRightExec) {
     const toolId = teachingPoints.find(p => (p.id === 'p4' || p.id === 'p3') && p.isSaved)?.toolNum ?? 3;
     for (let attempt = 1; attempt <= 3 && !secondPassToolOffset; attempt++) {
       try {
@@ -698,8 +764,12 @@ export async function executeWelding(
     }
   }
   // [v1.1.285] 수평 2패스. [v1.1.379] 수직 2패스도 같이. addSecondPasses 주석 참고.
+  // [v1.1.391] 오른쪽 토치 자세를 왼쪽 좌우 대칭으로 바꾼 뒤 2패스·수평 각도 맞추기를 한다
+  const baseParts = secondPassToolOffset
+    ? await applyRightMirror(getExecutableParts(teachingPoints, partWeldEnabled), teachingPoints, secondPassToolOffset)
+    : getExecutableParts(teachingPoints, partWeldEnabled);
   const executableParts = addSecondPasses(
-    getExecutableParts(teachingPoints, partWeldEnabled),
+    baseParts,
     twoPassHorizontal,
     twoPassSettings,
     secondPassToolOffset,

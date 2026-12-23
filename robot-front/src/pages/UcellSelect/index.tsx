@@ -1050,6 +1050,63 @@ export const setTorchAngleXZ = <T extends { rx: number; ry: number; rz: number }
   const rz = Math.atan2(P[1][0], P[0][0]) / r;
   return { ...tcp, rx: +rx.toFixed(3), ry: +ry.toFixed(3), rz: +rz.toFixed(3) };
 };
+// [v1.1.391] 오른쪽 토치 자세를 왼쪽의 좌우 대칭으로 맞춘다(사용자 결정 2026-12-23, 항상 적용).
+// 12-23 블록에서 같은 조건인데 오른쪽 전류·전압·비드와 수직 트래킹이 왼쪽과 달랐고 토치 자세도 달랐다
+// (수평 작업각 P4 51.6 / P10 59.0도, 진행각 22.5 / 30.7도, 수직 작업각 33.6~40.5 / 46.8~49.1도).
+// 짝: 수평 P10<-P4, P11<-P5, P12<-P6, 수직 P9<-P3, P8<-P2, P7<-P1.
+// 대칭면은 베이스 XZ 면(Y 뒤집기). 앞판 Base -X 면, 옆판 왼쪽 -Y / 오른쪽 +Y 면이라는 가정(터치센싱과 같음).
+// 왼쪽 토치 방향(플랜지 -> 팁, 툴 좌표를 자세로 돌린 것)의 Y 성분만 뒤집은 방향으로, 오른쪽 자세를
+// 와이어 끝(TCP) 둘레 최소 회전으로 돌린다. 토치 축 둘레 돌림(롤)은 오른쪽 티칭 그대로라 손목·케이블 변화가 가장 작다.
+// 위치(x,y,z)는 그대로. 12-23 로그 대입: P10 10.6도, P7 6.3도 회전, 작업각·진행각이 왼쪽과 같아짐.
+// 툴 좌표가 없으면 null. 관절 계산(IK) 확인과 파트 단위 되돌리기는 weldingExecution applyRightMirror.
+export const RIGHT_MIRROR_SOURCE: Readonly<Record<string, string>> = {
+  p10: 'p4', p11: 'p5', p12: 'p6', p9: 'p3', p8: 'p2', p7: 'p1',
+};
+export const mirrorTorchFromLeft = <T extends { rx: number; ry: number; rz: number }>(
+  rightTcp: T,
+  leftTcp: { rx: number; ry: number; rz: number },
+  toolOffset: ToolOffsetXYZ | null | undefined,
+): { tcp: T; rotDeg: number } | null => {
+  if (!toolOffset) return null;
+  const r = Math.PI / 180;
+  const mat = (o: { rx: number; ry: number; rz: number }) => {
+    const cx = Math.cos(o.rx * r), sx = Math.sin(o.rx * r);
+    const cy = Math.cos(o.ry * r), sy = Math.sin(o.ry * r);
+    const cz = Math.cos(o.rz * r), sz = Math.sin(o.rz * r);
+    return [
+      [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+      [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+      [-sy, cy * sx, cy * cx],
+    ];
+  };
+  const t = [toolOffset.x, toolOffset.y, toolOffset.z];
+  const dir = (M: number[][]) => {
+    const v = M.map(row => row[0] * t[0] + row[1] * t[1] + row[2] * t[2]);
+    const len = Math.hypot(v[0], v[1], v[2]);
+    return len > 1e-6 ? v.map(c => c / len) : null;
+  };
+  const Rr = mat(rightTcp);
+  const vr = dir(Rr);
+  const vl = dir(mat(leftTcp));
+  if (!vr || !vl) return null;
+  const vt = [vl[0], -vl[1], vl[2]];
+  const k = [vr[1] * vt[2] - vr[2] * vt[1], vr[2] * vt[0] - vr[0] * vt[2], vr[0] * vt[1] - vr[1] * vt[0]];
+  const s = Math.hypot(k[0], k[1], k[2]);
+  const c = vr[0] * vt[0] + vr[1] * vt[1] + vr[2] * vt[2];
+  if (s < 1e-9) return c > 0 ? { tcp: rightTcp, rotDeg: 0 } : null;
+  const [ux, uy, uz] = k.map(v => v / s);
+  const K = [[0, -uz, uy], [uz, 0, -ux], [-uy, ux, 0]];
+  const KK = K.map(row => [0, 1, 2].map(j => row[0] * K[0][j] + row[1] * K[1][j] + row[2] * K[2][j]));
+  const Q = [0, 1, 2].map(i => [0, 1, 2].map(j => (i === j ? 1 : 0) + s * K[i][j] + (1 - c) * KK[i][j]));
+  const P = Q.map(row => [0, 1, 2].map(j => row[0] * Rr[0][j] + row[1] * Rr[1][j] + row[2] * Rr[2][j]));
+  const ry = Math.asin(Math.max(-1, Math.min(1, -P[2][0]))) / r;
+  const rx = Math.atan2(P[2][1], P[2][2]) / r;
+  const rz = Math.atan2(P[1][0], P[0][0]) / r;
+  return {
+    tcp: { ...rightTcp, rx: +rx.toFixed(3), ry: +ry.toFixed(3), rz: +rz.toFixed(3) },
+    rotDeg: (Math.atan2(s, c) * 180) / Math.PI,
+  };
+};
 export interface SecondPassSideSettings {
   offsetZ: number;
   liftZ: number;
