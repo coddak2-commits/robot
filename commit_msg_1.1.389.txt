@@ -1,0 +1,8 @@
+v1.1.389: 수직 2패스 왼쪽·오른쪽 따로 켜기
+
+- VerticalSecondPassSettings.leftEnabled/rightEnabled(없으면 enabled 따름), verticalSideOn, addSecondPasses 수직 2패스를 켠 쪽만
+- TwoPassControl sideEnabled/onSideEnabledChange: 수직 체크박스 두 개 + 조건 버튼, openPopup(side)
+- weldingExecution 로그 welding.twoPassVertical 에 쪽별 안 함 표시
+- 버전 1.1.389
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -1,4 +1,4 @@
-import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ, hasFirstPassShift } from '../..';
+import { TeachingPoint, getExecutableParts, flattenExecutableParts, getPartBoundaryInfo, getPartConditionPointId, isCornerPartPoints, addSecondPasses, DEFAULT_SECOND_PASS_SETTINGS, torchBackDirXZ, torchBackDirXY, ToolOffsetXYZ, hasFirstPassShift, verticalSideOn } from '../..';
 import { getToolCoordWithID } from '../../../../lib';
 import { enableRobot, RealtimeRobotStatus, endWeave, WeldingLogSegment, arcOff, getRobotSettings, moveToCartesianPosition, getInverseKin, arcTraceControl, batchMoveL, BatchMovePoint, getWeldingPartOrder, clearStopLatch, findDx, pulseWireFeedMs, wireFeedDurationMs, WireDirection, splineMove, markArcOff, buildCraterFill } from '../../../../lib';
 import { createLogger } from '../../../../lib';
@@ -817,7 +817,7 @@ export async function executeWelding(
       + `주파수 ${tp.weaveFreq ?? same}, 체류 ${tp.weaveLeftStay ?? same}/${tp.weaveRightStay ?? same}`;
     log_weldingExecution.info(
       'welding.twoPassVertical',
-      `수직 2패스 ON: 왼쪽 [${describeV(twoPassSettings.vertical.left)}] / 오른쪽 [${describeV(twoPassSettings.vertical.right)}]`,
+      `수직 2패스 ON: 왼쪽 ${verticalSideOn(twoPassSettings.vertical, 'left') ? `[${describeV(twoPassSettings.vertical.left)}]` : '안 함'} / 오른쪽 ${verticalSideOn(twoPassSettings.vertical, 'right') ? `[${describeV(twoPassSettings.vertical.right)}]` : '안 함'}`,
       { parts: executableParts.filter(p => p.shouldExecute).map(p => p.name), settings: twoPassSettings.vertical },
     );
   }

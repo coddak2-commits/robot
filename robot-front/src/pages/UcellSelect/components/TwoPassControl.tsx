@@ -4,7 +4,7 @@
 // [v1.1.320] 왼쪽/오른쪽 수평을 탭으로 나눠 따로 입력한다. 위빙 종류도 2패스만 바꿀 수 있다.
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift } from '..';
+import { SecondPassSettings, SecondPassSideSettings, DEFAULT_SECOND_PASS_SIDE, WEAVING_TYPE_OPTIONS, DEFAULT_VERTICAL_SECOND_PASS_SIDE, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS, hasFirstPassShift, saveFirstPassShift, verticalSideOn } from '..';
 // [v1.1.380] 수평 창에 '1패스 위치'(2패스를 안 켜도 적용, 이 기기에 저장). '조건' 버튼으로 2패스를 안 켜고도 연다.
 // [v1.1.379] 수직 2패스도 같은 팝업을 쓴다(kind='vertical'). 펜던트·셀 화면은 아래 VerticalTwoPassControl 을 쓴다.
 
@@ -63,6 +63,9 @@ interface TwoPassControlProps {
   hideSummary?: boolean;
   /** [v1.1.379] 'vertical' 이면 수직 2패스 글·기본값 */
   kind?: Kind;
+  /** [v1.1.389] 수직: 왼쪽·오른쪽 따로 켜기. 주면 체크박스 하나 대신 두 개 */
+  sideEnabled?: { left: boolean; right: boolean };
+  onSideEnabledChange?: (side: Side, on: boolean) => void;
 }
 
 export const TwoPassControl: React.FC<TwoPassControlProps> = ({
@@ -73,6 +76,8 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   disabled = false,
   hideSummary = false,
   kind = 'horizontal',
+  sideEnabled,
+  onSideEnabledChange,
 }) => {
   const isVertical = kind === 'vertical';
   const defaults = isVertical ? DEFAULT_VERTICAL_SECOND_PASS_SIDE : DEFAULT_SECOND_PASS_SIDE;
@@ -84,14 +89,15 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   const [activeKey, setActiveKey] = useState<FieldKey>('offsetZ');
   const [buffer, setBuffer] = useState('');
 
-  const openPopup = () => {
+  const openPopup = (sd: Side = 'left') => {
     setDraft(settings);
-    setSide('left');
+    setSide(sd);
     const firstKey: FieldKey = isVertical ? 'offsetZ' : 'firstOffsetZ';
     setActiveKey(firstKey);
-    setBuffer(String(settings.left[firstKey] ?? 0));
+    setBuffer(String(settings[sd][firstKey] ?? 0));
     setOpen(true);
   };
+  const sideToggle = isVertical && sideEnabled && onSideEnabledChange;
 
   const commitBuffer = (base: SecondPassSettings, sd: Side, key: FieldKey, text: string): SecondPassSettings => {
     const f = FIELDS.find(x => x.key === key)!;
@@ -146,6 +152,35 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {/* [v1.1.389] 수직: 왼쪽·오른쪽 체크박스 따로 + 조건 버튼 */}
+      {sideToggle ? (
+      <div style={{ display: 'flex', gap: 4 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
+          {(['left', 'right'] as Side[]).map(sd => (
+            <label key={sd} style={{
+              display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#cbd5e1',
+              cursor: disabled ? 'not-allowed' : 'pointer', padding: '8px 8px',
+              background: sideEnabled![sd] ? '#14532d' : '#1e293b', borderRadius: 8, opacity: disabled ? 0.6 : 1,
+            }}>
+              <input type="checkbox" checked={sideEnabled![sd]} disabled={disabled}
+                onChange={e => {
+                  onSideEnabledChange!(sd, e.target.checked);
+                  if (e.target.checked) openPopup(sd);
+                }}
+                style={{ width: 22, height: 22, cursor: disabled ? 'not-allowed' : 'pointer' }} />
+              {sd === 'left' ? '왼쪽 수직 2패스' : '오른쪽 수직 2패스'}
+            </label>
+          ))}
+        </div>
+        <button onClick={() => openPopup(sideEnabled!.left || !sideEnabled!.right ? 'left' : 'right')} disabled={disabled}
+          style={{
+            padding: '0 8px', fontSize: 13, fontWeight: 'bold', color: '#e2e8f0', background: '#334155',
+            border: '1px solid #475569', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer',
+            opacity: disabled ? 0.6 : 1, flexShrink: 0,
+          }}
+        >조건</button>
+      </div>
+      ) : (
       <div style={{ display: 'flex', gap: 4 }}>
       <label style={{
         display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#cbd5e1',
@@ -164,7 +199,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
       </label>
       {/* [v1.1.380] 2패스를 안 켜고도 창을 연다(1패스 위치 입력용) */}
       {!isVertical && (
-        <button onClick={openPopup} disabled={disabled}
+        <button onClick={() => openPopup()} disabled={disabled}
           style={{
             padding: '0 8px', fontSize: 13, fontWeight: 'bold', color: '#e2e8f0', background: '#334155',
             border: '1px solid #475569', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer',
@@ -173,6 +208,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
         >조건</button>
       )}
       </div>
+      )}
       {/* [v1.1.380] 1패스 위치가 0 이 아니면 늘 보이게(펜던트는 요약을 숨기므로) */}
       {firstShiftOn && (
         <div style={{ fontSize: 12, fontWeight: 'bold', color: '#fed7aa', background: '#7c2d12', borderRadius: 6, padding: '4px 6px', lineHeight: 1.3 }}>
@@ -181,7 +217,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
         </div>
       )}
       {enabled && !hideSummary && (
-        <button onClick={openPopup} disabled={disabled}
+        <button onClick={() => openPopup()} disabled={disabled}
           style={{
             padding: '8px 6px', fontSize: 12, fontWeight: 'bold', color: '#bbf7d0', background: '#0f2a1a',
             border: '1px solid #166534', borderRadius: 6, cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'center',
@@ -199,7 +235,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           <input type="checkbox" checked={!!settings.secondPassOnly} disabled={disabled}
             onChange={e => onSettingsChange({ ...settings, secondPassOnly: e.target.checked })}
             style={{ width: 20, height: 20, cursor: disabled ? 'not-allowed' : 'pointer' }} />
-          {isVertical ? '수직 2패스만 (나머지 안 함)' : '2패스만 (1패스·수직 안 함)'}
+          {isVertical ? '수직 2패스만 (체크한 쪽만, 나머지 안 함)' : '2패스만 (1패스·수직 안 함)'}
         </label>
       )}
 
@@ -329,11 +365,21 @@ export const VerticalTwoPassControl: React.FC<{
 }> = ({ settings, onSettingsChange, disabled, hideSummary }) => {
   const v = settings.vertical ?? DEFAULT_VERTICAL_SECOND_PASS_SETTINGS;
   const view: SecondPassSettings = { left: v.left, right: v.right, secondPassOnly: v.secondPassOnly };
+  // [v1.1.389] 쪽별 켜기. enabled 는 한쪽이라도 켜졌는지
+  const sideOn = { left: verticalSideOn(v, 'left'), right: verticalSideOn(v, 'right') };
+  const setSideOn = (sd: Side, on: boolean) => {
+    const leftEnabled = sd === 'left' ? on : sideOn.left;
+    const rightEnabled = sd === 'right' ? on : sideOn.right;
+    const en = leftEnabled || rightEnabled;
+    onSettingsChange({ ...settings, vertical: { ...v, enabled: en, leftEnabled, rightEnabled, secondPassOnly: en ? v.secondPassOnly : false } });
+  };
   return (
     <TwoPassControl
       kind="vertical"
-      enabled={v.enabled}
-      onEnabledChange={en => onSettingsChange({ ...settings, vertical: { ...v, enabled: en, secondPassOnly: en ? v.secondPassOnly : false } })}
+      enabled={sideOn.left || sideOn.right}
+      sideEnabled={sideOn}
+      onSideEnabledChange={setSideOn}
+      onEnabledChange={en => onSettingsChange({ ...settings, vertical: { ...v, enabled: en, leftEnabled: en, rightEnabled: en, secondPassOnly: en ? v.secondPassOnly : false } })}
       settings={view}
       onSettingsChange={next => onSettingsChange({
         ...settings,

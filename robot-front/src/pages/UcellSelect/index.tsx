@@ -1077,7 +1077,10 @@ export interface SecondPassSettings {
 // [v1.1.379] 수직 2패스 조건. left = 왼쪽 수직(P3->P1), right = 오른쪽 수직(P9->P7). 필드 뜻은 수평과 같고
 // offsetZ = 위치(+ 앞판 쪽 / - 옆판 쪽), liftZ = 뒤로(토치 방향). 체류는 왼쪽 수직 기준, 오른쪽은 좌우를 바꿔 넣는다.
 export interface VerticalSecondPassSettings {
-  enabled: boolean;
+  enabled: boolean;  // [v1.1.389] 한쪽이라도 켜졌는지(leftEnabled || rightEnabled)
+  // [v1.1.389] 쪽별 켜기(사용자 요청 2026-12-23: 블록은 한쪽만 gap 이 큰 경우가 있음). 없으면(예전 값) enabled 를 따름
+  leftEnabled?: boolean;
+  rightEnabled?: boolean;
   left: SecondPassSideSettings;
   right: SecondPassSideSettings;
   // 2패스만: 1패스·다른 파트를 건너뛰고 체크된 수직 2패스만 (수평 2패스만과 같이 체크하면 둘 다)
@@ -1161,6 +1164,8 @@ export const DEFAULT_VERTICAL_SECOND_PASS_SIDE: SecondPassSideSettings = {
 };
 export const DEFAULT_VERTICAL_SECOND_PASS_SETTINGS: VerticalSecondPassSettings = {
   enabled: false,
+  leftEnabled: false,
+  rightEnabled: false,
   left: DEFAULT_VERTICAL_SECOND_PASS_SIDE,
   right: DEFAULT_VERTICAL_SECOND_PASS_SIDE,
   secondPassOnly: false,
@@ -1248,6 +1253,9 @@ const copyAsSecondPass = (
     weaveParams: applySecondPassWeave(pt.weaveParams, s, mirror),
   })),
 });
+// [v1.1.389] 수직 2패스 쪽별 켜짐
+export const verticalSideOn = (v: VerticalSecondPassSettings | undefined, side: 'left' | 'right'): boolean =>
+  !!v?.enabled && ((side === 'left' ? v.leftEnabled : v.rightEnabled) ?? true);
 export const addSecondPasses = (
   executableParts: ExecutablePart[],
   horizontalEnabled?: boolean,
@@ -1318,7 +1326,8 @@ export const addSecondPasses = (
           z: tcp.z + offsetZ * d.bx + liftZ * d.bz,
         };
       }));
-    } else if (verticalEnabled && vertical && (groupIndex === 1 || groupIndex === 3)) {
+    } else if (verticalEnabled && vertical && (groupIndex === 1 || groupIndex === 3)
+      && verticalSideOn(vertical, groupIndex === 3 ? 'right' : 'left')) {
       const s = groupIndex === 3 ? vertical.right : vertical.left;
       const side: 'L' | 'R' = groupIndex === 3 ? 'R' : 'L';
       const offset = Number.isFinite(s.offsetZ) ? Math.min(10, Math.max(-10, s.offsetZ)) : 0;
