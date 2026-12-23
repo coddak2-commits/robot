@@ -1094,8 +1094,9 @@ export interface VerticalSecondPassSettings {
 // [v1.1.369] 사용자 요청으로 왼쪽·오른쪽 모두 새 값(2026-12-15 화면 사진, 2패스 시험 후): 위치 -1.5, 뒤로 8,
 // 330A/33V/34cpm, 평면 삼각파, 위빙 폭 4mm·1.5Hz, 체류 좌 0·우 0.
 // [v1.1.381] 기본값 변경(사용자 2026-12-21): 1패스 위치 0 -> -4.5mm. 2패스 위치 -1.5 -> +1mm, 330A/33V/34cpm -> 270A/32V/44cpm, 위빙 폭 4 -> 1mm, 나머지 그대로
+// [v1.1.390] 1패스 위치 -4.5 -> -3.8mm (사용자 2026-12-23, 블록 용접 후 결정. 왼·오 같음)
 export const DEFAULT_SECOND_PASS_SIDE: SecondPassSideSettings = {
-  firstOffsetZ: -4.5,
+  firstOffsetZ: -3.8,
   offsetZ: 1,
   liftZ: 8,
   current: 270,

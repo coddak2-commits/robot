@@ -1,0 +1,6 @@
+v1.1.390: 수평 1패스 위치 기본값 -3.8mm
+
+- DEFAULT_SECOND_PASS_SIDE.firstOffsetZ -4.5 -> -3.8
+- 버전 1.1.390
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
