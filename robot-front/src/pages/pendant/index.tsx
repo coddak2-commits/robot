@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTeachingPoints, useRobotControl, useSchematicCalculations, useJobManagement, useWeldingOperations, usePathTracking, usePathVisualization, useWeldingHandlers, useTouchOffsetRestore } from '../UcellSelect/hooks';
 import { UnifiedWorkspaceCanvas, UCellConfig } from '../UcellSelect/components';
 import { paramApi, Posture, deviationApi } from '../../lib/gapApi';
-import { pulseWireFeed, stopAllWireFeed, wireFeedDurationMs, WIRE_STOP_FAILED_MESSAGE, getTeachingJobs } from '../../lib';
+import { pulseWireFeed, stopAllWireFeed, wireFeedDurationMs, WIRE_STOP_FAILED_MESSAGE, getTeachingJobs, createLogger } from '../../lib';
 import { readLastJobId, writeLastJobId } from '../../lib/lastJob';
 import { setOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBusy';
 import { getRobotError, resetRobotError, connectRobotSDK, getWeldingPartOrder } from '../../lib/robotApi/index';
@@ -92,6 +92,7 @@ const PART_GAP_MAP_4PART: typeof PART_GAP_MAP = [
   { points: ['p9', 'p8', 'p7'], gapPoints: ['p8'] },       // 수직 우 - 박스 7-9 (P8 저장, v1.1.362)
 ];
 const getPartGapMap = () => (hasCornerParts() ? PART_GAP_MAP : PART_GAP_MAP_4PART);
+const log_pendant = createLogger('pendant');
 
 // v1.1.176: 캔버스 크기를 창 크기에 맞춰 계산한다(펜던트 1024x600 대응).
 // 아래 값은 최대 크기이고, 창이 작으면 그만큼 줄어든다. 오버레이(갭 입력, 패스 체크박스)는
@@ -672,6 +673,43 @@ const PendantInner: React.FC = () => {
           if (weave.weaveParams) updatePointWeaveParams(pt.id, weave.weaveParams);
         }
       });
+
+      // [v1.1.392] 파트별 gap 과 조회된 조건을 로그로 남긴다(사용자 요청 2026-12-24).
+      // 12-23 블록에서 수직 왼 14 / 오 16cpm 차이의 출처(P2·P8 gap)를 로그로 확인할 수 없었다.
+      const lookupLog = lookups.map(({ pg, res, gap, err }: any) => {
+        const p = res?.param;
+        const part = pg.points.map((id: string) => id.toUpperCase()).join('-');
+        const gapBox = pg.gapPoints.map((id: string) => id.toUpperCase()).join('/');
+        if (!p) {
+          return {
+            part, gapBox, gap, thickness, ok: false,
+            text: `${part} (gap ${gapBox} ${gap}mm): 조회 실패 - ${err?.message ?? res?.warning ?? '조건 없음'}`,
+          };
+        }
+        const kind = res.matched
+          ? `정확 행 id ${p.id}`
+          : res.fallback_level === 1
+            ? `보간(기준 id ${p.id})`
+            : res.fallback_level === 2
+              ? `두께 ${Number(p.thickness_mm)}mm 행 id ${p.id}`
+              : `폴백 ${res.fallback_level}`;
+        const weaveOn = p.weave_enabled === true || Number(p.weave_enabled) === 1;
+        const weave = weaveOn
+          ? `위빙 형태 ${p.weave_type} ${Number(p.weave_freq_hz)}Hz 폭 ${Number(p.weave_range_mm)} 체류 ${Number(p.weave_left_dwell_ms)}/${Number(p.weave_right_dwell_ms)}`
+          : '위빙 없음';
+        return {
+          part, gapBox, gap, thickness, ok: true, kind,
+          rowGap: Number(p.gap_mm), rowThickness: Number(p.thickness_mm),
+          current: Number(p.current_a), voltage: Number(p.voltage_v), speed: Number(p.speed_cpm),
+          weave, warning: res.warning ?? null,
+          text: `${part} (gap ${gapBox} ${gap}mm, 두께 ${thickness}): ${kind}, ${Number(p.current_a)}A ${Number(p.voltage_v)}V ${Number(p.speed_cpm)}cpm, ${weave}`,
+        };
+      });
+      log_pendant.info(
+        'pendant.paramLookup',
+        `용접 조건 조회${dryRun ? '(드라이런)' : ''}: ${lookupLog.map(l => l.text).join(' / ')}`,
+        { parts: lookupLog.map(({ text, ...rest }) => rest) },
+      );
 
       const missing = lookups.filter(l => !l.res?.param);
       if (missing.length) {

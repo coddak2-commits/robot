@@ -1,0 +1,6 @@
+v1.1.392: 펜던트 파트별 gap·조회 조건 로그
+
+- pendant: 용접 시작 때 lookups 결과를 pendant.paramLookup 한 줄로 기록 (gap, 두께, 행 종류, A/V/cpm, 위빙)
+- 버전 1.1.392
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
