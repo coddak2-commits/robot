@@ -1,0 +1,6 @@
+v1.1.393: 진단 로그 기본 받는 주소 통일
+
+- weldingExecution 자동 전송, robot-core 기본 recipient 를 coddak2@gmail.com 으로 (설정 화면 DEFAULT_RECIPIENT 와 같게)
+- 버전 1.1.393
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

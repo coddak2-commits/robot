@@ -7400,7 +7400,7 @@ void registerSdkMotionTouchRoutes(
 #endif
 using json = nlohmann::json;
 namespace fs = std::filesystem;
-#define APP_VERSION_STRING "1.1.392"
+#define APP_VERSION_STRING "1.1.393"
 #ifndef _WIN32
 #include <cstdio>
 #include <map>
@@ -8509,7 +8509,7 @@ void registerSystemRoutes(httplib::Server& server, DatabaseService* dbService) {
         HttpRouteHelpers::setCorsHeaders(res);
         try {
             json body = req.body.empty() ? json::object() : json::parse(req.body);
-            std::string recipient = body.value("recipient", "the@aeokorea.com");
+            std::string recipient = body.value("recipient", "coddak2@gmail.com");
             int days = body.value("days", 7);
             int maxFiles = body.value("max_files", 1);
             std::string note = body.value("note", "");

@@ -2468,7 +2468,7 @@ export async function executeWelding(
         localStorage.getItem('vot.diagnosticLogs.autoSendOnError') === '1'
       ) {
         const recipient =
-          localStorage.getItem('vot.diagnosticLogs.recipient') || 'the@aeokorea.com';
+          localStorage.getItem('vot.diagnosticLogs.recipient') || 'coddak2@gmail.com';
         const { sendDiagnosticLogsEmail } = await import('../../../../lib/robotApi');
         sendDiagnosticLogsEmail(
           recipient,
