@@ -1130,6 +1130,10 @@ export interface SecondPassSettings {
   secondPassOnly?: boolean;
   // [v1.1.379] 수직 2패스 (없으면 꺼짐). 아래 addSecondPasses 주석 참고
   vertical?: VerticalSecondPassSettings;
+  // [v1.1.396] 수평 2패스 왼쪽·오른쪽 따로 켜기(펜던트 그림 위 체크, 사용자 요청 2026-12-28).
+  // 없으면 켜짐: 셀 화면·예전 값은 수평 체크 하나(twoPassHorizontal)로 두 쪽 다.
+  leftEnabled?: boolean;
+  rightEnabled?: boolean;
 }
 // [v1.1.379] 수직 2패스 조건. left = 왼쪽 수직(P3->P1), right = 오른쪽 수직(P9->P7). 필드 뜻은 수평과 같고
 // offsetZ = 위치(+ 앞판 쪽 / - 옆판 쪽), liftZ = 뒤로(토치 방향). 체류는 왼쪽 수직 기준, 오른쪽은 좌우를 바꿔 넣는다.
@@ -1312,6 +1316,9 @@ const copyAsSecondPass = (
   })),
 });
 // [v1.1.389] 수직 2패스 쪽별 켜짐
+// [v1.1.396] 수평 2패스 쪽별 켜짐(SecondPassSettings.leftEnabled/rightEnabled, 없으면 켜짐). 수평 체크(twoPassHorizontal)와 같이 본다
+export const horizontalSideOn = (s: SecondPassSettings | undefined, side: 'left' | 'right'): boolean =>
+  (side === 'left' ? s?.leftEnabled : s?.rightEnabled) ?? true;
 export const verticalSideOn = (v: VerticalSecondPassSettings | undefined, side: 'left' | 'right'): boolean =>
   !!v?.enabled && ((side === 'left' ? v.leftEnabled : v.rightEnabled) ?? true);
 export const addSecondPasses = (
@@ -1368,7 +1375,8 @@ export const addSecondPasses = (
     }
     result.push(anyOnly ? { ...firstPart, shouldExecute: false } : firstPart);
     if (!part.shouldExecute) continue;
-    if (horizontalEnabled && (groupIndex === 0 || groupIndex === 2)) {
+    // [v1.1.396] 수평도 켠 쪽만(horizontalSideOn)
+    if (horizontalEnabled && (groupIndex === 0 || groupIndex === 2) && horizontalSideOn(all, groupIndex === 2 ? 'right' : 'left')) {
       const s = groupIndex === 2 ? all.right : all.left;
       const offsetZ = Number.isFinite(s.offsetZ) ? s.offsetZ : HORIZONTAL_SECOND_PASS_Z_MM;
       const liftZ = Number.isFinite(s.liftZ) ? Math.min(10, Math.max(0, s.liftZ)) : 0;

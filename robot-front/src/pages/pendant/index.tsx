@@ -7,9 +7,9 @@ import { readLastJobId, writeLastJobId } from '../../lib/lastJob';
 import { setOperationBusy, OPERATION_BUSY_MESSAGE } from '../../lib/operationBusy';
 import { getRobotError, resetRobotError, connectRobotSDK, getWeldingPartOrder } from '../../lib/robotApi/index';
 import { getAlarmGuide } from '../../lib/robotAlarmGuide';
-import { setWeldingPartOrder, hasCornerParts, loadSecondPassSettingsInitial, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS } from '../UcellSelect';
+import { setWeldingPartOrder, hasCornerParts, loadSecondPassSettingsInitial, SecondPassSettings, findPartsWithoutTouch, touchRequiredMessage, WEAVING_TYPE_OPTIONS, VERTICAL_WEAVE_PARAMS, HORIZONTAL_LEFT_WEAVE_PARAMS, HORIZONTAL_RIGHT_WEAVE_PARAMS, horizontalSideOn, verticalSideOn, DEFAULT_VERTICAL_SECOND_PASS_SETTINGS } from '../UcellSelect';
 import { TwoPassControl, VerticalTwoPassControl } from '../UcellSelect/components/TwoPassControl';
-import { RequireRole } from '../../contexts/gapAuth';
+import { RequireRole, useGapAuth } from '../../contexts/gapAuth';
 import { useAlert } from '../../contexts';
 import { playSaveOkBeep, playErrorBeep } from '../../lib/audio';
 import { CameraCaptureButton } from '../UcellSelect/components/CameraCaptureButton';
@@ -346,6 +346,41 @@ const PendantInner: React.FC = () => {
     () => ({ 0: partEnabled[0], 1: partEnabled[1], 2: partEnabled[2], 3: partEnabled[3] }),
     [partEnabled],
   );
+  // [v1.1.396] 2패스 켜기는 그림 위 파트별 체크, 조건 창은 관리자만(사용자 요청 2026-12-28).
+  // 실행 도크에 2패스 체크·조건이 쌓여 용접 시작 버튼이 밀렸다. 작업자는 체크와 '2패스만'만 쓴다.
+  const { isAdmin } = useGapAuth();
+  const hSideOn = (side: 'left' | 'right') => twoPass && horizontalSideOn(twoPassSettings, side);
+  const vSideOn = (side: 'left' | 'right') => verticalSideOn(twoPassSettings.vertical, side);
+  const anySecondPass = hSideOn('left') || hSideOn('right') || vSideOn('left') || vSideOn('right');
+  const secondPassOnlyOn = (twoPass && !!twoPassSettings.secondPassOnly)
+    || (!!twoPassSettings.vertical?.enabled && !!twoPassSettings.vertical?.secondPassOnly);
+  // 수평은 twoPass(한쪽이라도) + leftEnabled/rightEnabled, 수직은 vertical 의 쪽별 값.
+  // 다 끄면 2패스만도 같이 끈다(TwoPassControl 과 같은 규칙).
+  const setPassSide = (isH: boolean, side: 'left' | 'right', on: boolean) => {
+    if (isH) {
+      const l = side === 'left' ? on : hSideOn('left');
+      const r = side === 'right' ? on : hSideOn('right');
+      const any = l || r;
+      setTwoPass(any);
+      setTwoPassSettings(s => ({ ...s, leftEnabled: l, rightEnabled: r, secondPassOnly: any ? s.secondPassOnly : false }));
+    } else {
+      setTwoPassSettings(s => {
+        const v = s.vertical ?? DEFAULT_VERTICAL_SECOND_PASS_SETTINGS;
+        const l = side === 'left' ? on : verticalSideOn(v, 'left');
+        const r = side === 'right' ? on : verticalSideOn(v, 'right');
+        const any = l || r;
+        return { ...s, vertical: { ...v, enabled: any, leftEnabled: l, rightEnabled: r, secondPassOnly: any ? v.secondPassOnly : false } };
+      });
+    }
+  };
+  // '2패스만'은 켜진 쪽(수평/수직)에 같이 건다. 켜진 2패스 말고는 1패스를 포함해 모두 안 한다(addSecondPasses)
+  const setSecondPassOnly = (on: boolean) => {
+    setTwoPassSettings(s => ({
+      ...s,
+      secondPassOnly: twoPass ? on : false,
+      vertical: s.vertical ? { ...s.vertical, secondPassOnly: s.vertical.enabled ? on : false } : s.vertical,
+    }));
+  };
 
   const {
     handleContinueWelding,
@@ -798,8 +833,8 @@ const PendantInner: React.FC = () => {
               <button onClick={() => { setGapEditSeg({ startId: seg.startId, label: seg.label }); setGapEditValue(String(g)); }}
                 style={{ minWidth: 24, textAlign: 'center', fontSize: 22, lineHeight: 1, fontWeight: 'bold', background: 'transparent', color: '#fff', border: 'none', cursor: 'pointer', padding: 0 }}
               >{g}</button>
-              <button onClick={inc} disabled={g >= 6}
-                style={{ width: 22, height: 34, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#1e293b', color: '#fff', border: 'none', borderRadius: 6, overflow: 'visible', cursor: g >= 6 ? 'not-allowed' : 'pointer', fontSize: 20, fontWeight: 'bold', opacity: g >= 6 ? 0.4 : 1, padding: 0, lineHeight: 1 }}
+              <button onClick={inc} disabled={g >= 8}
+                style={{ width: 22, height: 34, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#1e293b', color: '#fff', border: 'none', borderRadius: 6, overflow: 'visible', cursor: g >= 8 ? 'not-allowed' : 'pointer', fontSize: 20, fontWeight: 'bold', opacity: g >= 8 ? 0.4 : 1, padding: 0, lineHeight: 1 }}
               >+</button>
             </div>
           );
@@ -841,7 +876,47 @@ const PendantInner: React.FC = () => {
                   </svg>
                 )}
               </span>
-              <span>{enabled ? '용접' : '패스'}</span>
+              {/* [v1.1.396] '패스' -> '제외' (2패스와 헷갈리지 않게, 사용자 요청 2026-12-28) */}
+              <span>{enabled ? '용접' : '제외'}</span>
+            </div>
+          );
+        })}
+        {/* [v1.1.396] 파트별 2패스 체크. 수평은 파트 체크 바깥쪽 옆, 수직은 파트 체크 아래.
+            그 파트를 제외하면 흐리게 보인다(파트를 제외하면 2패스도 안 함). */}
+        {PART_CHECKBOXES.map(pc => {
+          const pos = partCheckboxPos(pc.partIdx);
+          const isH = pc.partIdx === 0 || pc.partIdx === 2;
+          const side: 'left' | 'right' = pc.partIdx >= 2 ? 'right' : 'left';
+          const dx = pc.partIdx === 0 ? -78 : pc.partIdx === 2 ? 78 : 0;
+          const dy = isH ? 0 : 32;
+          const left = clampX(pos.x + dx * offScaleX);
+          const top = clampY(pos.y + dy * offScaleY);
+          const on = isH ? hSideOn(side) : vSideOn(side);
+          const partOn = partEnabled[pc.partIdx];
+          return (
+            <div key={`2p-${pc.partIdx}`} onClick={() => { if (!isWelding) setPassSide(isH, side, !on); }} style={{
+              position: 'absolute', left, top, transform: 'translate(-50%, -50%)',
+              display: 'flex', alignItems: 'center', gap: 5,
+              padding: '4px 10px',
+              background: on ? 'rgba(59, 130, 246, 0.35)' : 'rgba(107, 114, 128, 0.3)',
+              border: `1.5px solid ${on ? '#3b82f6' : '#6b7280'}`,
+              borderRadius: 4, cursor: isWelding ? 'not-allowed' : 'pointer', userSelect: 'none', zIndex: 5,
+              fontSize: 12, fontWeight: 'bold',
+              color: on ? '#93c5fd' : '#9ca3af', opacity: partOn ? 1 : 0.45,
+            }}>
+              <span style={{
+                width: 14, height: 14, borderRadius: 2, boxSizing: 'border-box',
+                background: on ? '#3b82f6' : 'transparent',
+                border: `1.5px solid ${on ? '#3b82f6' : '#9ca3af'}`,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                {on && (
+                  <svg width="10" height="10" viewBox="0 0 10 10">
+                    <path d="M1.5 5 L4 7.5 L8.5 2.5" stroke="white" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </span>
+              <span>2패스</span>
             </div>
           );
         })}
@@ -1129,21 +1204,39 @@ const PendantInner: React.FC = () => {
           <input type="checkbox" checked={dryRun} onChange={e => setDryRun(e.target.checked)} style={{ width: 22, height: 22, cursor: 'pointer' }} />
           Dry Run (아크 OFF)
         </label>
-        <TwoPassControl
-          enabled={twoPass}
-          onEnabledChange={setTwoPass}
-          settings={twoPassSettings}
-          onSettingsChange={setTwoPassSettings}
-          disabled={isWelding}
-          hideSummary
-        />
-        {/* [v1.1.379] 수직 2패스 (gap 큰 블록 시험용) */}
-        <VerticalTwoPassControl
-          settings={twoPassSettings}
-          onSettingsChange={setTwoPassSettings}
-          disabled={isWelding}
-          hideSummary
-        />
+        {/* [v1.1.396] 2패스 켜기는 그림 위 파트별 체크. 여기는 '2패스만'(켜진 2패스가 있을 때)과 관리자 조건 버튼만 */}
+        {anySecondPass && (
+          <label style={{
+            display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: secondPassOnlyOn ? '#fed7aa' : '#cbd5e1',
+            cursor: isWelding ? 'not-allowed' : 'pointer', padding: '8px 8px',
+            background: secondPassOnlyOn ? '#7c2d12' : '#1e293b', borderRadius: 8, opacity: isWelding ? 0.6 : 1,
+          }}>
+            <input type="checkbox" checked={secondPassOnlyOn} disabled={isWelding}
+              onChange={e => setSecondPassOnly(e.target.checked)}
+              style={{ width: 20, height: 20, cursor: isWelding ? 'not-allowed' : 'pointer' }} />
+            2패스만 (1패스 안 함)
+          </label>
+        )}
+        {isAdmin && (
+          <>
+            <TwoPassControl
+              buttonOnly="수평 2패스 조건"
+              enabled={twoPass}
+              onEnabledChange={setTwoPass}
+              settings={twoPassSettings}
+              onSettingsChange={setTwoPassSettings}
+              disabled={isWelding}
+              hideSummary
+            />
+            <VerticalTwoPassControl
+              buttonOnly="수직 2패스 조건"
+              settings={twoPassSettings}
+              onSettingsChange={setTwoPassSettings}
+              disabled={isWelding}
+              hideSummary
+            />
+          </>
+        )}
         {/* [v1.1.220] 펜던트에도 터치센싱 버튼 추가. 훅에는 이미 있었는데 화면에만 없었다. */}
         <button onClick={handleStartTouchSensing} disabled={isWelding || isTouchSensing || isRobotMoving || starting}
           style={{

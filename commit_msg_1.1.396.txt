@@ -1,0 +1,9 @@
+v1.1.396: 펜던트 2패스 체크를 그림 위로, 수평 2패스 좌우 따로, 조건은 관리자만
+
+- UcellSelect: SecondPassSettings.leftEnabled/rightEnabled, horizontalSideOn, addSecondPasses 수평 켠 쪽만
+- pendant: 파트별 2패스 체크(그림), 도크 2패스만 하나 + 관리자 조건 버튼, '패스' -> '제외', gap + 최대 8
+- TwoPassControl: buttonOnly
+- weldingExecution: 수평 2패스 로그 쪽별 '안 함'
+- 버전 1.1.396
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -66,6 +66,8 @@ interface TwoPassControlProps {
   /** [v1.1.389] 수직: 왼쪽·오른쪽 따로 켜기. 주면 체크박스 하나 대신 두 개 */
   sideEnabled?: { left: boolean; right: boolean };
   onSideEnabledChange?: (side: Side, on: boolean) => void;
+  /** [v1.1.396] 펜던트 관리자: 체크박스·2패스만 없이 조건 창 여는 버튼만(이 글자로). 켜기는 그림 위 체크 */
+  buttonOnly?: string;
 }
 
 export const TwoPassControl: React.FC<TwoPassControlProps> = ({
@@ -78,6 +80,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   kind = 'horizontal',
   sideEnabled,
   onSideEnabledChange,
+  buttonOnly,
 }) => {
   const isVertical = kind === 'vertical';
   const defaults = isVertical ? DEFAULT_VERTICAL_SECOND_PASS_SIDE : DEFAULT_SECOND_PASS_SIDE;
@@ -153,7 +156,15 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {/* [v1.1.389] 수직: 왼쪽·오른쪽 체크박스 따로 + 조건 버튼 */}
-      {sideToggle ? (
+      {buttonOnly ? (
+        <button onClick={() => openPopup('left')} disabled={disabled}
+          style={{
+            padding: '10px 8px', fontSize: 14, fontWeight: 'bold', color: '#e2e8f0', background: '#334155',
+            border: '1px solid #475569', borderRadius: 8, cursor: disabled ? 'not-allowed' : 'pointer',
+            opacity: disabled ? 0.6 : 1,
+          }}
+        >{buttonOnly}</button>
+      ) : sideToggle ? (
       <div style={{ display: 'flex', gap: 4 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
           {(['left', 'right'] as Side[]).map(sd => (
@@ -216,7 +227,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
           왼 {settings.left.firstOffsetZ ?? 0}mm · 오 {settings.right.firstOffsetZ ?? 0}mm
         </div>
       )}
-      {enabled && !hideSummary && (
+      {enabled && !hideSummary && !buttonOnly && (
         <button onClick={() => openPopup()} disabled={disabled}
           style={{
             padding: '8px 6px', fontSize: 12, fontWeight: 'bold', color: '#bbf7d0', background: '#0f2a1a',
@@ -226,7 +237,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
         >{summarizeSecondPass(settings)}</button>
       )}
       {/* [v1.1.339] 2패스만: 수평 1패스·수직 건너뜀. 체크된 수평 2패스 모두 진행(1.1.341~), 시작 시 확인창 */}
-      {enabled && (
+      {enabled && !buttonOnly && (
         <label style={{
           display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: settings.secondPassOnly ? '#fed7aa' : '#cbd5e1',
           cursor: disabled ? 'not-allowed' : 'pointer', padding: '8px 8px',
@@ -258,7 +269,7 @@ export const TwoPassControl: React.FC<TwoPassControlProps> = ({
               비워 두면 1패스 값을 그대로 씁니다. 2패스 값은 화면을 새로 열면 초기화됩니다.<br />
               {!isVertical && (
                 <>
-                  1패스 위치는 수평 2패스를 켜지 않아도 수평 1패스에 적용되고, 이 기기에 저장돼 화면을 다시 열어도 남습니다(펜던트는 재부팅하면 0). 방향은 아래 2패스 설명과 같습니다.<br />
+                  1패스 위치는 수평 2패스를 켜지 않아도 수평 1패스에 적용되고, 이 기기에 저장돼 화면을 다시 열어도 남습니다(펜던트는 재부팅하면 기본값). 방향은 아래 2패스 설명과 같습니다.<br />
                 </>
               )}
               {isVertical ? (
@@ -362,7 +373,8 @@ export const VerticalTwoPassControl: React.FC<{
   onSettingsChange: (settings: SecondPassSettings) => void;
   disabled?: boolean;
   hideSummary?: boolean;
-}> = ({ settings, onSettingsChange, disabled, hideSummary }) => {
+  buttonOnly?: string;
+}> = ({ settings, onSettingsChange, disabled, hideSummary, buttonOnly }) => {
   const v = settings.vertical ?? DEFAULT_VERTICAL_SECOND_PASS_SETTINGS;
   const view: SecondPassSettings = { left: v.left, right: v.right, secondPassOnly: v.secondPassOnly };
   // [v1.1.389] 쪽별 켜기. enabled 는 한쪽이라도 켜졌는지
@@ -387,6 +399,7 @@ export const VerticalTwoPassControl: React.FC<{
       })}
       disabled={disabled}
       hideSummary={hideSummary}
+      buttonOnly={buttonOnly}
     />
   );
 };
