@@ -1,6 +1,6 @@
 # FR3-WMS U셀 용접 자동화 (VoT)
 
-2026-12-17 갱신 (앱 1.1.376 기준). 지금 상태·남은 일은 `HANDOFF.md`, 버전별 상세·결정 기록은 claude.ai 프로젝트 "협동 로봇" 문서(`claude/handoff_*.md` 등).
+2026-12-28 갱신 (앱 1.1.396 기준). 지금 상태·남은 일은 `HANDOFF.md`, 버전별 상세·결정 기록은 claude.ai 프로젝트 "협동 로봇" 문서(`claude/handoff_*.md` 등).
 
 ## 반드시 지킬 것
 
@@ -28,7 +28,8 @@
   - `www/` = robot-front/build 의 asset-manifest.json, index.html, static/css/main.*.css, static/js/main.*.js, main.*.js.LICENSE.txt (.map 제외)
   - `robot-core/src/robot_core_all.cpp`, `robot-core/include/robot_core_all.h`
   - 펜던트에서 설정 > 업데이트 > 'USB 업데이트 (펜던트)'로 설치(USB 맨 위에 파일). 누적이라 최신 하나만 넣으면 됨
-  - 이 버튼은 www + 코어만 바꿈. robot-back 은 `dist\pendant\robot-back-pendant.tar.gz` 따로
+  - 이 버튼은 www + 코어만 바꿈. robot-back 은 `dist\pendant\robot-back-pendant.tar.gz` 따로(바뀐 파일만 묶어 터미널로 `~/vot` 에 풀고 `sudo systemctl restart vot-back`, 예: 1.1.386 `robot-back-gap8-1.1.386.tar.gz`)
+- 노트북 robot-back 은 exe(`robot-back\dist\robot-back.exe`). `release.ps1` 은 robot-back 을 빌드하지 않으므로 robot-back 을 고친 버전은 릴리즈 전 `robot-back` 폴더에서 `.\venv\Scripts\pyinstaller.exe robot-back.spec --noconfirm`
 - DB 를 바꾸는 변경이면 `database/migrations/` 에 번호 붙여 추가, 각 기계 DB 에 먼저 반영, `database/DB_STATE.md` 갱신 (마지막 표 추가는 1.1.343 `app_state`, 코어가 켜질 때 자동 생성. 021 은 수직 gap 1~6 데이터 행)
 
 ## PowerShell·DB 주의
@@ -67,11 +68,21 @@
 ## 용접 구성 (4파트, 수평 먼저)
 
 - 순서: [P4,P5,P6] 수평 좌 → [P3,P2,P1] 수직 좌 → [P10,P11,P12] 수평 우 → [P9,P8,P7] 수직 우
-- 수평 2패스(체크박스, DB 없이 화면 값): 1패스 → 같은 쪽 수직 → 2패스(홈 경유)
+- 수평 2패스(DB 없이 화면 값): 1패스 → 같은 쪽 수직 → 2패스(홈 경유). 왼쪽·오른쪽 따로 켬(1.1.396)
+- 수직 2패스(1.1.379, 시험용): 같은 쪽 수직 1패스 바로 뒤(위에서 빠짐 → 홈 → 아래에서 다시 진입). 왼쪽·오른쪽 따로(1.1.389)
+- 펜던트: 2패스는 U셀 그림 위 파트별 파란 체크, 파트 체크 끄면 '제외'. '2패스만'은 켜진 2패스만 하고 1패스는 전부 안 함(2패스 중 오류 때 다시 하기용). 2패스 조건 버튼·1패스 위치 표시는 관리자만(1.1.396)
+- 2패스 조건·수평 1패스 위치(기본 -3.8mm)는 DB 없음. 1패스 위치는 기기 localStorage `vot.horizontalFirstPassShift.v2`, 펜던트는 재부팅하면 기본값
 - 파트 조건은 그 파트 첫 포인트에서 읽힘. 펜던트는 용접 시작 때 gap 으로 DB 조회해 파트 전체에 덮어씀
-  - gap 박스: 수평 4-6(P4 저장), 10-12(P10 저장), 수직 1-3(P2 저장), 7-9(P8 저장). 0~6 정수
-- 위빙은 전부 평면 삼각파. 아크 트래킹은 수직 파트만
+  - gap 박스: 수평 4-6(P4 저장), 10-12(P10 저장), 수직 1-3(P2 저장), 7-9(P8 저장). 0~8 정수(1.1.386). 7·8 행은 안 넣음 → 조회는 바로 아래(6) 행 값
+  - 판 두께는 펜던트 20 고정. 다른 두께 행은 비활성(조회는 행 없으면 ±20% 가까운 두께)
+- 토치 자세는 실행 때 자동으로 맞춤(티칭 값은 그대로)
+  - 오른쪽 = 왼쪽 좌우 대칭(1.1.391, P10/11/12 ← P4/5/6, P9/8/7 ← P3/2/1, 위치·롤은 오른쪽 티칭 그대로)
+  - 수평 P5·P6 = P4 자세, P11·P12 = P10 자세(1.1.394, 위치 그대로)
+  - 포인트마다 IK 확인, 안 되면 그 파트만 티칭 자세(로그 `welding.rightMirror.skip`, `welding.horizontalHold.skip`)
+- 위빙은 전부 평면 삼각파. 아크 트래킹은 수직 파트만(위빙 있을 때). 설정(기준 샘플링·보정 시작 주기)은 설정 화면, 기기마다 `welding_config`
 - 속도: 용접 구간 = 포인트 cpm, 명령% = (cpm/15)×0.431 × 오버라이드. 용접 사이 이동 40%(`MANUAL_SPEED_FOR_WELD`), 수직 끝 → 홈 팔 접기 35%(`VERTICAL_END_HOME_JOINT_SPEED`), 가속도는 코어에서 100 고정
+- P7 끝 → 홈: 뒤로 60mm(거부 시 45 → 30) 속도 15·가속 50 → P8 높이까지 관절 이동 15%(1.1.395, 안 되면 직선 15/50) → 팔 접기 → J1 회전(`moveStopCheck.ts` `moveHomeFromP7ViaP8`)
+- J6 는 ±180 경계라 작업마다 티칭 숫자 부호가 갈림. P7 J6 가 +쪽이면 홈(-174.5)으로 접을 때 약 355도 돎(펜던트 12-23 작업)
 - 와이어 스틱아웃 25mm 로 맞추고 터치센싱
 
 ## 주요 코드 위치
@@ -89,4 +100,4 @@
 
 - `HANDOFF.md`: 지금 상태와 남은 일
 - `docs/`: 2026-09~10 인수인계·분석 기록 (`HANDOFF-2026-09-09.md` 등, 지금 코드와 다른 내용 많음)
-- claude.ai 프로젝트 "협동 로봇": `claude/handoff_2026-12-11.md`(최신 인수인계), `claude/removed-settings.md`(화면에서 뺀 설정), `claude/fairino-error-codes.md`, `claude/pendant-*.md` 등
+- claude.ai 프로젝트 "협동 로봇": `claude/handoff_2026-12-22.md`(최신 인수인계), `claude/handoff_2026-12-11.md`, `claude/vertical-two-pass.md`, `claude/removed-settings.md`(화면에서 뺀 설정), `claude/fairino-error-codes.md`, `claude/pendant-*.md` 등
