@@ -1,5 +1,5 @@
 import { WEAVING_TYPE_OPTIONS, TeachingPoint } from '../..';
-import { moveToJointPositionNonBlocking, checkMotionDone, getRealtimeRobotStatus, getRobotError, resetRobotError } from '../../../../lib';
+import { moveToJointPositionNonBlocking, checkMotionDone, getRealtimeRobotStatus, getRobotError, resetRobotError, getInverseKin } from '../../../../lib';
 import { createLogger } from '../../../../lib';
 import React from 'react';
 
@@ -155,6 +155,13 @@ export const VERTICAL_END_HOME_LIN = { linVel: 30, linAcc: 100 };
 // 1.8초에 돌려 휙 도는 느낌이었다. 홈까지 전체(1.1.275 에서 15/50 이 너무 느려 원복)가 아니라 이 두 구간만.
 // 용접 끝(weldingExecution exitFromVerticalEnd)·터치센싱 끝(touchSensing retractTo)·moveHomeFromP7ViaP8 가 쓴다.
 export const P7_EXIT_SLOW = { vel: 15, acc: 50 };
+// [v1.1.395] P8 높이로 내려가기를 직선 대신 관절 이동으로(사용자 결정 2026-12-28).
+// 12-28 09:27 로그·영상: 빠지기 60mm 가 code 38 로 거부되고 45mm 로 된 자리(특이 자세 경계)에서 직선으로 내려가자
+// 출발 0.4초 동안 토치 끝은 거의 안 움직이고 팔꿈치가 휙 꺾였다(직선은 토치 끝 속도만 제한, 15/50 으로도 남음).
+// 관절 이동은 관절 속도를 직접 제한한다. P7 -> P8 높이는 J3 약 23도, 나머지 1~3도라 경로가 직선에서 크게 안 벗어난다.
+// 현재 관절 기준 IK 가 안 되거나 관절 차이가 크면(아래 값 초과) 종전 직선으로 내려간다.
+const P8_DOWN_JOINT_SPEED = 15;
+const P8_DOWN_JOINT_MAX_DIFF_DEG = 45;
 // [v1.1.308] 수직 끝 -> 홈의 관절 이동(팔 접기, J1 회전) 최대 속도.
 // 50 일 때 팔을 뻗은 자세에서 접고 도는 구간만 유독 빨랐다(2026-11-17 15:47 영상).
 // [v1.1.309] 30 -> 40 (시간이 너무 늘지 않게, 사용자 요청).
@@ -438,9 +445,11 @@ export const moveHomeFromP7ViaP8 = async (
   }
   if (!(await waitMotionDone(stopRef))) return { success: false, stopped: true };
   let cur: number[] | null = null;
+  let curJoints: number[] | null = null;
   try {
     const st = await getRealtimeRobotStatus();
     cur = st?.tcp && st.tcp.length >= 3 ? st.tcp : null;
+    curJoints = st?.joints && st.joints.length === 6 ? st.joints : null;
   } catch (error) {
     log_helpers.warn('homeViaP8.status', '현재 TCP 조회 실패', { error: String(error) });
   }
@@ -458,14 +467,31 @@ export const moveHomeFromP7ViaP8 = async (
   // [v1.1.394] P8 높이로 내려가기는 P7_EXIT_SLOW 이하
   const linVel = Math.min(opts?.linVel ?? 30, P7_EXIT_SLOW.vel);
   const linAcc = Math.min(opts?.linAcc ?? 100, P7_EXIT_SLOW.acc);
-  log_helpers.info(
-    'homeViaP8.down',
-    `P7 -> P8 높이로 직선 이동 (빠진 거리 [${d.map(n => n.toFixed(1)).join(', ')}] 유지, 속도 ${linVel}, 가속 ${linAcc})`,
-  );
-  const down = await moveToCartesianWithStopCheck(
-    target, linVel, linAcc, 100, -1, 0, [0, 0, 0, 0, 0, 0], undefined,
-    p8Point.toolNum ?? homePoint.toolNum ?? 3, p8Point.userNum ?? homePoint.userNum ?? 0, stopRef,
-  );
+  const tool = p8Point.toolNum ?? homePoint.toolNum ?? 3;
+  const user = p8Point.userNum ?? homePoint.userNum ?? 0;
+  // [v1.1.395] 관절 이동 먼저(P8_DOWN_JOINT_SPEED 주석 참고), 안 되면 직선
+  let ik: number[] | null = null;
+  if (curJoints) {
+    ik = await getInverseKin([target.x, target.y, target.z, target.rx, target.ry, target.rz], curJoints);
+  }
+  const ikDiff = ik && curJoints ? Math.max(...ik.map((j, i) => Math.abs(j - curJoints![i]))) : null;
+  let down: { success: boolean; stopped: boolean };
+  if (ik && ikDiff !== null && ikDiff <= P8_DOWN_JOINT_MAX_DIFF_DEG) {
+    log_helpers.info(
+      'homeViaP8.down',
+      `P7 -> P8 높이로 관절 이동 (빠진 거리 [${d.map(n => n.toFixed(1)).join(', ')}] 유지, 관절 속도 ${P8_DOWN_JOINT_SPEED}, 관절 최대 ${ikDiff.toFixed(1)}도)`,
+      { from: curJoints!.map(v => Number(v.toFixed(2))), to: ik.map(v => Number(v.toFixed(2))) },
+    );
+    down = await moveToJointWithStopCheck(ik, P8_DOWN_JOINT_SPEED, tool, user, stopRef);
+  } else {
+    log_helpers.warn(
+      'homeViaP8.down.lin',
+      `P7 -> P8 높이 관절 이동 안 함(${!curJoints ? '현재 관절 없음' : !ik ? 'IK 안 됨' : `관절 차이 ${ikDiff!.toFixed(1)}도`}) - 직선으로 내려감 (속도 ${linVel}, 가속 ${linAcc})`,
+    );
+    down = await moveToCartesianWithStopCheck(
+      target, linVel, linAcc, 100, -1, 0, [0, 0, 0, 0, 0, 0], undefined, tool, user, stopRef,
+    );
+  }
   if (down.stopped) return down;
   if (!down.success || (await verifyHomeLinArrival(target, 'P8 높이 지점')) === 'notArrived') {
     log_helpers.error('homeViaP8.down.failed', 'P8 높이로 내려가기 실패 - 에러 리셋 후 멈춤. 홈 버튼으로 복귀할 것');

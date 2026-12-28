@@ -1,0 +1,6 @@
+v1.1.395: P7 -> P8 높이 내려가기 관절 이동
+
+- moveStopCheck moveHomeFromP7ViaP8: 현재 관절 기준 IK -> MoveJ(속도 15), 안 되면 종전 직선
+- 버전 1.1.395
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
