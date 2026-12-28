@@ -1,0 +1,8 @@
+v1.1.394: 수평 시작 자세 유지, P7 빠지기·내려가기 감속
+
+- weldingExecution: applyHorizontalHold (수평 1패스 P5·P6/P11·P12 자세 = 시작점, IK 확인, 실패 파트는 종전)
+- moveStopCheck: P7_EXIT_SLOW (15/50), moveHomeFromP7ViaP8 내려가기 적용
+- weldingExecution exitFromVerticalEnd, touchSensing retractTo: P7 빠지기 P7_EXIT_SLOW
+- 버전 1.1.394
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

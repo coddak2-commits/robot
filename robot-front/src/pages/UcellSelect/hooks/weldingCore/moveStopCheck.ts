@@ -150,6 +150,11 @@ const HOME_LIN_ARRIVE_TOL_MM = 5;
 // 홈 버튼은 기본값(속도 최대 30, 가속 100) 그대로.
 // [v1.1.275] 15/50 은 P7 -> 홈이 너무 느려 30/100 으로 원복(2026-10-26 현장). 아래로 150mm 는 유지.
 export const VERTICAL_END_HOME_LIN = { linVel: 30, linAcc: 100 };
+// [v1.1.394] P7 빠지기(뒤로 60 + 가운데 20)와 P8 높이로 내려가기만 천천히(사용자 요청 2026-12-28).
+// 12-28 노트북 로그: 빠지기가 가속 100% 로 0.8~0.9초, 이어서 268mm 내려가며 토치를 20도(rx 131.6 -> 151.4)
+// 1.8초에 돌려 휙 도는 느낌이었다. 홈까지 전체(1.1.275 에서 15/50 이 너무 느려 원복)가 아니라 이 두 구간만.
+// 용접 끝(weldingExecution exitFromVerticalEnd)·터치센싱 끝(touchSensing retractTo)·moveHomeFromP7ViaP8 가 쓴다.
+export const P7_EXIT_SLOW = { vel: 15, acc: 50 };
 // [v1.1.308] 수직 끝 -> 홈의 관절 이동(팔 접기, J1 회전) 최대 속도.
 // 50 일 때 팔을 뻗은 자세에서 접고 도는 구간만 유독 빨랐다(2026-11-17 15:47 영상).
 // [v1.1.309] 30 -> 40 (시간이 너무 늘지 않게, 사용자 요청).
@@ -450,11 +455,12 @@ export const moveHomeFromP7ViaP8 = async (
   }
   const p8 = p8Point.tcp;
   const target = { ...p8, x: p8.x + d[0], y: p8.y + d[1], z: p8.z + d[2] };
-  const linVel = opts?.linVel ?? 30;
-  const linAcc = opts?.linAcc ?? 100;
+  // [v1.1.394] P8 높이로 내려가기는 P7_EXIT_SLOW 이하
+  const linVel = Math.min(opts?.linVel ?? 30, P7_EXIT_SLOW.vel);
+  const linAcc = Math.min(opts?.linAcc ?? 100, P7_EXIT_SLOW.acc);
   log_helpers.info(
     'homeViaP8.down',
-    `P7 -> P8 높이로 직선 이동 (빠진 거리 [${d.map(n => n.toFixed(1)).join(', ')}] 유지, 속도 ${linVel})`,
+    `P7 -> P8 높이로 직선 이동 (빠진 거리 [${d.map(n => n.toFixed(1)).join(', ')}] 유지, 속도 ${linVel}, 가속 ${linAcc})`,
   );
   const down = await moveToCartesianWithStopCheck(
     target, linVel, linAcc, 100, -1, 0, [0, 0, 0, 0, 0, 0], undefined,

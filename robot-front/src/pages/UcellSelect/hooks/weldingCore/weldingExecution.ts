@@ -7,7 +7,7 @@ import { setWeldingPartOrder } from '../..';
 import { WeldingResult, WeldingStartOptions, ClosestCenterlineResult } from './weldingCoreTypes';
 import { findClosestCenterlinePoint } from './pathFinding';
 import { saveStoppedLog, saveWeldingLog } from './loggingHelpers';
-import { moveToJointWithStopCheck, getWeaveTypeCode, calculateDistance, getMinimumWeavingDistance, moveHomeFromVerticalEnd, moveHomeFromP7ViaP8, VERTICAL_END_HOME_LIN, checkStartJ1 } from './moveStopCheck';
+import { moveToJointWithStopCheck, getWeaveTypeCode, calculateDistance, getMinimumWeavingDistance, moveHomeFromVerticalEnd, moveHomeFromP7ViaP8, VERTICAL_END_HOME_LIN, checkStartJ1, P7_EXIT_SLOW } from './moveStopCheck';
 import { loadWeldingSettings } from './sequenceSettings';
 import { safeArcOn, setupAndStartWeave, endPartWelding, startPartWelding, safeEndWeave, safeArcOff } from './weaveHelpers';
 import { blackflyStart, blackflyStop, newBlackflyRunId } from '../../../../lib/blackflyApi';
@@ -457,10 +457,11 @@ async function exitFromVerticalEnd(point: TeachingPoint, speed: number): Promise
       const v = reached.map((p, k) => p + (step.target[k] - p) * ratio);
       let status: number | undefined;
       try {
+        // [v1.1.394] P7 빠지기는 천천히(moveStopCheck P7_EXIT_SLOW)
         const res = await moveToCartesianPosition(
           point.tcp,
-          speed,
-          100,
+          isP7 ? Math.min(speed, P7_EXIT_SLOW.vel) : speed,
+          isP7 ? P7_EXIT_SLOW.acc : 100,
           100,
           -1,
           1,
@@ -606,6 +607,65 @@ async function applyRightMirror(
         'welding.rightMirror',
         `오른쪽 좌우 대칭: ${part.name} ${info.map(a => `${a.point}<-${a.from} 회전 ${a.rotDeg}도, 관절 최대 ${a.maxJointDeg}도`).join(' / ')}`,
         { points: info },
+      );
+      out.push({ ...part, savedPoints: changed });
+    }
+  }
+  return out;
+}
+// [v1.1.394] 수평 1패스: 시작점(P4/P10) 토치 자세(rx, ry, rz)를 끝점까지 그대로 쓴다(사용자 결정 2026-12-28).
+// 1.1.382 는 작업각만 시작점 값으로 맞춰 진행각·토치 축 돌림은 P5·P6(P11·P12) 티칭 값이었고, 실제 용접은
+// 시작점 -> 끝점 단일 MoveL 이라 진행하며 자세가 서서히 바뀌었다. 위치(x, y, z)는 그대로.
+// 바꾼 포인트마다 IK(티칭 관절 기준)를 해 보고, 하나라도 안 되면 그 파트는 종전대로(작업각만 맞춤, addSecondPasses).
+// 된 파트는 관절도 IK 값으로. 오른쪽은 applyRightMirror 뒤라 대칭으로 바꾼 P10 자세를 쓴다.
+// 수평 2패스는 이 결과를 복사해 만들므로 같이 유지된다. 수직·실행 안 하는 파트는 그대로.
+async function applyHorizontalHold(
+  parts: ExecutablePart[],
+  isHorizontal: (part: ExecutablePart) => boolean,
+): Promise<ExecutablePart[]> {
+  const out: ExecutablePart[] = [];
+  for (const part of parts) {
+    const start = part.savedPoints.find(pt => pt.tcp);
+    if (!part.shouldExecute || !isHorizontal(part) || !start?.tcp) {
+      out.push(part);
+      continue;
+    }
+    const s = start.tcp;
+    const changed: TeachingPoint[] = [];
+    const info: { point: string; from: number[]; maxJointDeg: number }[] = [];
+    let fail: string | null = null;
+    for (const pt of part.savedPoints) {
+      if (pt === start || !pt.tcp) {
+        changed.push(pt);
+        continue;
+      }
+      const tcp = { ...pt.tcp, rx: s.rx, ry: s.ry, rz: s.rz };
+      const ref = pt.joints && pt.joints.length === 6 ? pt.joints : null;
+      const joints = ref ? await getInverseKin([tcp.x, tcp.y, tcp.z, tcp.rx, tcp.ry, tcp.rz], ref) : null;
+      if (!ref || !joints) {
+        fail = `${pt.id}: 관절 계산(IK) 안 됨`;
+        break;
+      }
+      const maxJointDeg = Math.max(...joints.map((j, i) => Math.abs(j - ref[i])));
+      info.push({
+        point: pt.id,
+        from: [pt.tcp.rx, pt.tcp.ry, pt.tcp.rz].map(n => +n.toFixed(1)),
+        maxJointDeg: +maxJointDeg.toFixed(1),
+      });
+      changed.push({ ...pt, tcp, joints });
+    }
+    if (fail) {
+      log_weldingExecution.warn(
+        'welding.horizontalHold.skip',
+        `수평 시작 자세 유지 안 함: ${part.name} (${fail}) -> 작업각만 맞춤`,
+      );
+      out.push(part);
+    } else {
+      const to = [s.rx, s.ry, s.rz].map(n => n.toFixed(1)).join(', ');
+      log_weldingExecution.info(
+        'welding.horizontalHold',
+        `수평 시작 자세 유지: ${part.name} [${to}] <- ${info.map(a => `${a.point} [${a.from.join(', ')}], 관절 최대 ${a.maxJointDeg}도`).join(' / ')}`,
+        { start: start.id, to: [s.rx, s.ry, s.rz], points: info },
       );
       out.push({ ...part, savedPoints: changed });
     }
@@ -765,9 +825,13 @@ export async function executeWelding(
   }
   // [v1.1.285] 수평 2패스. [v1.1.379] 수직 2패스도 같이. addSecondPasses 주석 참고.
   // [v1.1.391] 오른쪽 토치 자세를 왼쪽 좌우 대칭으로 바꾼 뒤 2패스·수평 각도 맞추기를 한다
-  const baseParts = secondPassToolOffset
+  const mirroredParts = secondPassToolOffset
     ? await applyRightMirror(getExecutableParts(teachingPoints, partWeldEnabled), teachingPoints, secondPassToolOffset)
     : getExecutableParts(teachingPoints, partWeldEnabled);
+  // [v1.1.394] 수평 1패스 시작 자세를 끝까지 유지(applyHorizontalHold), 그 뒤 2패스·작업각 맞추기
+  const baseParts = secondPassToolOffset
+    ? await applyHorizontalHold(mirroredParts, isHorizontalPart)
+    : mirroredParts;
   const executableParts = addSecondPasses(
     baseParts,
     twoPassHorizontal,

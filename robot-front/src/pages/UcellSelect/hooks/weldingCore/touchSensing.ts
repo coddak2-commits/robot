@@ -6,7 +6,7 @@ import { WeldingSequenceSettings, TouchSensingOptions, TouchSensingResult } from
 import { PointTouchResult, performDryRunForPoint } from './touchDryRun';
 import { getTouchDirections } from './touchDirections';
 import { loadWeldingSettings } from './sequenceSettings';
-import { moveToCartesianWithStopCheck, moveToJointWithStopCheck, moveHomeFromVerticalEnd, moveHomeFromP7ViaP8, VERTICAL_END_HOME_LIN, checkStartJ1 } from './moveStopCheck';
+import { moveToCartesianWithStopCheck, moveToJointWithStopCheck, moveHomeFromVerticalEnd, moveHomeFromP7ViaP8, VERTICAL_END_HOME_LIN, checkStartJ1, P7_EXIT_SLOW } from './moveStopCheck';
 import { getUcellShiftForTouch, applyUcellShift } from '../../../../lib/cameraApi';
 
 const log_touchSensing = createLogger('weldingCore.touchSensing');
@@ -552,11 +552,13 @@ export async function executeTouchSensing(
             const TOUCH_HOME_TOOL_RETRACT_MM = 40;
             const { x: lx, y: ly, z: lz, rx: lrx, ry: lry, rz: lrz } = lastPoint.tcp;
             const lastPose = { x: lx, y: ly, z: lz, rx: lrx, ry: lry, rz: lrz };
+            // [v1.1.394] P7 빠지기는 천천히(moveStopCheck P7_EXIT_SLOW). 종전 터치 이동 속도(80)·가속 100
+            const p7Slow = lastPoint.id.toLowerCase() === 'p7';
             const retractTo = (flag: number, offset: number[]) =>
               moveToCartesianWithStopCheck(
                 lastPose,
-                sequenceSettings.touchSensingPointSpeed,
-                100,
+                p7Slow ? Math.min(sequenceSettings.touchSensingPointSpeed, P7_EXIT_SLOW.vel) : sequenceSettings.touchSensingPointSpeed,
+                p7Slow ? P7_EXIT_SLOW.acc : 100,
                 100,
                 -1,
                 flag,
