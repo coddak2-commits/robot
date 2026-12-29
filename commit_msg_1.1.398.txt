@@ -1,0 +1,8 @@
+v1.1.398: 펜던트 '용접 계속'도 gap 조건 조회
+
+- pages/pendant/index.tsx: gap 조회 부분을 lookupGapParams 로 분리(시작 동작 그대로)
+- '용접 계속' 버튼을 continueWithGapLookup 으로: 조회 후 startWelding(startFromClosest, currentTcp, MANUAL_SPEED_FOR_WELD, 드라이런·파트·2패스 그대로)
+- 로그 pendant.paramLookup 에 mode(start/continue)
+- 버전 1.1.398
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

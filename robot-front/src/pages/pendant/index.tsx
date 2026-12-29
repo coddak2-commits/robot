@@ -383,7 +383,6 @@ const PendantInner: React.FC = () => {
   };
 
   const {
-    handleContinueWelding,
     handleStartTouchSensing,
     handleGlobalEmergencyStop,
   } = useWeldingHandlers({
@@ -587,6 +586,141 @@ const PendantInner: React.FC = () => {
     setBusy(false);
   };
 
+  // [v1.1.398] gap 조회를 시작·계속이 같이 쓰도록 따로 뺐다(동작은 1.1.397 시작과 같음).
+  // 파트별 gap 박스로 DB 조회 -> 파트 내 모든 포인트에 전류·전압·속도·위빙 적용(화면 상태에도) -> 로그.
+  const lookupGapParams = async (mode: 'start' | 'continue') => {
+    // 파트별 gap → 파라미터 조회
+    const partGapMap = getPartGapMap();
+    // [v1.1.362] 1.1.348 수직 위/아래 박스 따로 조회(중간 조건 변경)는 뺐다 (사용자 결정 2026-12-11).
+    // 파트마다 gap 박스 하나(수직 P2/P8, 수평 P4/P10 등)로 한 번 조회해서 끝까지 같은 값.
+    const lookups = await Promise.all(partGapMap.map(async pg => {
+      const gaps = pg.gapPoints.map(id => teachingPoints.find(x => x.id === id)?.gap ?? 0);
+      const gap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+      try {
+        const res = await paramApi.lookup({
+          posture: getPosture(pg.gapPoints[0]),
+          gap,
+          thickness,
+          material: 'SS400',
+          joint: 'fillet',
+        });
+        return { pg, res, gap };
+      } catch (e: any) {
+        return { pg, res: null, gap, err: e };
+      }
+    }));
+
+    // 조회 결과를 파트 내 모든 포인트에 적용
+    // [v1.1.342] 위빙 폭·좌/우 체류도 DB 값으로 (사용자 요청 2026-12-03).
+    // [v1.1.352] 위빙 사용·형태·주파수도 DB 값으로 (사용자 요청 2026-12-07). 위빙 사용(weave_enabled) 0 이면 위빙 없음
+    // (수평 1패스. 2패스 위빙은 2패스 창 값). 체류는 왼쪽 기준 값이고, 오른쪽 수평은 좌/우를 바꿔 넣는다
+    // (기본값 300/0 <-> 0/300, 2패스 창과 같은 방식). 수직은 양쪽 같은 값.
+    // DB 형태 번호가 목록에 없거나 숫자가 아니면 그 포인트의 위빙은 포인트 값 그대로 둔다.
+    type DbWeaveParam = {
+      weave_enabled: boolean | number; weave_type: number; weave_freq_hz: number;
+      weave_range_mm: number; weave_left_dwell_ms: number; weave_right_dwell_ms: number;
+    };
+    const isRightHorizontal = (pg: (typeof partGapMap)[number]) =>
+      getPosture(pg.gapPoints[0]) === 'horizontal' && pg.points.some(id => ['p10', 'p11', 'p12'].includes(id));
+    const baseWeave = (id: string) => {
+      if (getPosture(id) === 'vertical') return VERTICAL_WEAVE_PARAMS;
+      return ['p10', 'p11', 'p12'].includes(id) ? HORIZONTAL_RIGHT_WEAVE_PARAMS : HORIZONTAL_LEFT_WEAVE_PARAMS;
+    };
+    const dbWeave = (pt: (typeof teachingPoints)[number], param: DbWeaveParam, mirror: boolean) => {
+      const enabled = param.weave_enabled === true || Number(param.weave_enabled) === 1;
+      if (!enabled) return { weavingType: 'none', weaveParams: null };
+      const opt = WEAVING_TYPE_OPTIONS.find(o => o.code >= 0 && o.code === Number(param.weave_type));
+      const freq = Number(param.weave_freq_hz);
+      const range = Number(param.weave_range_mm);
+      const left = Number(param.weave_left_dwell_ms);
+      const right = Number(param.weave_right_dwell_ms);
+      if (!opt || ![freq, range, left, right].every(Number.isFinite)) return null;
+      return {
+        weavingType: opt.value,
+        weaveParams: {
+          ...(pt.weaveParams ?? baseWeave(pt.id)),
+          weaveFrequency: freq,
+          weaveRange: range,
+          weaveLeftStayTime: mirror ? right : left,
+          weaveRightStayTime: mirror ? left : right,
+        },
+      };
+    };
+    const weaveById: Record<string, ReturnType<typeof dbWeave>> = {};
+    const updated = teachingPoints.map(pt => {
+      const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
+      if (idx < 0) return pt;
+      const res = lookups[idx]?.res;
+      if (!res?.param) return pt;
+      const weave = dbWeave(pt, res.param, isRightHorizontal(partGapMap[idx]));
+      weaveById[pt.id] = weave;
+      return {
+        ...pt,
+        weldCurrent: Number(res.param.current_a),
+        weldVoltage: Number(res.param.voltage_v),
+        moveSpeed: Number(res.param.speed_cpm),
+        ...(weave ? { weavingType: weave.weavingType } : {}),
+        ...(weave?.weaveParams ? { weaveParams: weave.weaveParams } : {}),
+      };
+    });
+    // state에도 반영 (UI/재실행 대비)
+    updated.forEach(pt => {
+      const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
+      const param = idx < 0 ? null : lookups[idx]?.res?.param;
+      if (!param) return;
+      updatePointWeldParams(pt.id, Number(pt.weldVoltage), Number(pt.weldCurrent));
+      updatePointSpeed(pt.id, Number(pt.moveSpeed));
+      const weave = weaveById[pt.id];
+      if (weave) {
+        updatePointWeavingType(pt.id, weave.weavingType);
+        if (weave.weaveParams) updatePointWeaveParams(pt.id, weave.weaveParams);
+      }
+    });
+
+    // [v1.1.392] 파트별 gap 과 조회된 조건을 로그로 남긴다(사용자 요청 2026-12-24).
+    // 12-23 블록에서 수직 왼 14 / 오 16cpm 차이의 출처(P2·P8 gap)를 로그로 확인할 수 없었다.
+    const lookupLog = lookups.map(({ pg, res, gap, err }: any) => {
+      const p = res?.param;
+      const part = pg.points.map((id: string) => id.toUpperCase()).join('-');
+      const gapBox = pg.gapPoints.map((id: string) => id.toUpperCase()).join('/');
+      if (!p) {
+        return {
+          part, gapBox, gap, thickness, ok: false,
+          text: `${part} (gap ${gapBox} ${gap}mm): 조회 실패 - ${err?.message ?? res?.warning ?? '조건 없음'}`,
+        };
+      }
+      const kind = res.matched
+        ? `정확 행 id ${p.id}`
+        : res.fallback_level === 1
+          ? `보간(기준 id ${p.id})`
+          : res.fallback_level === 2
+            ? `두께 ${Number(p.thickness_mm)}mm 행 id ${p.id}`
+            : `폴백 ${res.fallback_level}`;
+      const weaveOn = p.weave_enabled === true || Number(p.weave_enabled) === 1;
+      const weave = weaveOn
+        ? `위빙 형태 ${p.weave_type} ${Number(p.weave_freq_hz)}Hz 폭 ${Number(p.weave_range_mm)} 체류 ${Number(p.weave_left_dwell_ms)}/${Number(p.weave_right_dwell_ms)}`
+        : '위빙 없음';
+      return {
+        part, gapBox, gap, thickness, ok: true, kind,
+        rowGap: Number(p.gap_mm), rowThickness: Number(p.thickness_mm),
+        current: Number(p.current_a), voltage: Number(p.voltage_v), speed: Number(p.speed_cpm),
+        weave, warning: res.warning ?? null,
+        text: `${part} (gap ${gapBox} ${gap}mm, 두께 ${thickness}): ${kind}, ${Number(p.current_a)}A ${Number(p.voltage_v)}V ${Number(p.speed_cpm)}cpm, ${weave}`,
+      };
+    });
+    log_pendant.info(
+      'pendant.paramLookup',
+      `용접 조건 조회${mode === 'continue' ? '(용접 계속)' : ''}${dryRun ? '(드라이런)' : ''}: ${lookupLog.map(l => l.text).join(' / ')}`,
+      { mode, parts: lookupLog.map(({ text, ...rest }) => rest) },
+    );
+
+    const missing = lookups.filter(l => !l.res?.param);
+    if (missing.length) {
+      showAlert(`파라미터 조회 실패: ${missing.length}개 파트 (gap 없음/미매칭)`, { type: 'warning' });
+    }
+    return updated;
+  };
+
   const startWithGapLookup = async () => {
     if (isWelding || isRobotMoving || startingRef.current) return;
     startingRef.current = true;
@@ -621,135 +755,7 @@ const PendantInner: React.FC = () => {
           // 무시
         }
       }
-      // 파트별 gap → 파라미터 조회
-      const partGapMap = getPartGapMap();
-      // [v1.1.362] 1.1.348 수직 위/아래 박스 따로 조회(중간 조건 변경)는 뺐다 (사용자 결정 2026-12-11).
-      // 파트마다 gap 박스 하나(수직 P2/P8, 수평 P4/P10 등)로 한 번 조회해서 끝까지 같은 값.
-      const lookups = await Promise.all(partGapMap.map(async pg => {
-        const gaps = pg.gapPoints.map(id => teachingPoints.find(x => x.id === id)?.gap ?? 0);
-        const gap = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-        try {
-          const res = await paramApi.lookup({
-            posture: getPosture(pg.gapPoints[0]),
-            gap,
-            thickness,
-            material: 'SS400',
-            joint: 'fillet',
-          });
-          return { pg, res, gap };
-        } catch (e: any) {
-          return { pg, res: null, gap, err: e };
-        }
-      }));
-
-      // 조회 결과를 파트 내 모든 포인트에 적용
-      // [v1.1.342] 위빙 폭·좌/우 체류도 DB 값으로 (사용자 요청 2026-12-03).
-      // [v1.1.352] 위빙 사용·형태·주파수도 DB 값으로 (사용자 요청 2026-12-07). 위빙 사용(weave_enabled) 0 이면 위빙 없음
-      // (수평 1패스. 2패스 위빙은 2패스 창 값). 체류는 왼쪽 기준 값이고, 오른쪽 수평은 좌/우를 바꿔 넣는다
-      // (기본값 300/0 <-> 0/300, 2패스 창과 같은 방식). 수직은 양쪽 같은 값.
-      // DB 형태 번호가 목록에 없거나 숫자가 아니면 그 포인트의 위빙은 포인트 값 그대로 둔다.
-      type DbWeaveParam = {
-        weave_enabled: boolean | number; weave_type: number; weave_freq_hz: number;
-        weave_range_mm: number; weave_left_dwell_ms: number; weave_right_dwell_ms: number;
-      };
-      const isRightHorizontal = (pg: (typeof partGapMap)[number]) =>
-        getPosture(pg.gapPoints[0]) === 'horizontal' && pg.points.some(id => ['p10', 'p11', 'p12'].includes(id));
-      const baseWeave = (id: string) => {
-        if (getPosture(id) === 'vertical') return VERTICAL_WEAVE_PARAMS;
-        return ['p10', 'p11', 'p12'].includes(id) ? HORIZONTAL_RIGHT_WEAVE_PARAMS : HORIZONTAL_LEFT_WEAVE_PARAMS;
-      };
-      const dbWeave = (pt: (typeof teachingPoints)[number], param: DbWeaveParam, mirror: boolean) => {
-        const enabled = param.weave_enabled === true || Number(param.weave_enabled) === 1;
-        if (!enabled) return { weavingType: 'none', weaveParams: null };
-        const opt = WEAVING_TYPE_OPTIONS.find(o => o.code >= 0 && o.code === Number(param.weave_type));
-        const freq = Number(param.weave_freq_hz);
-        const range = Number(param.weave_range_mm);
-        const left = Number(param.weave_left_dwell_ms);
-        const right = Number(param.weave_right_dwell_ms);
-        if (!opt || ![freq, range, left, right].every(Number.isFinite)) return null;
-        return {
-          weavingType: opt.value,
-          weaveParams: {
-            ...(pt.weaveParams ?? baseWeave(pt.id)),
-            weaveFrequency: freq,
-            weaveRange: range,
-            weaveLeftStayTime: mirror ? right : left,
-            weaveRightStayTime: mirror ? left : right,
-          },
-        };
-      };
-      const weaveById: Record<string, ReturnType<typeof dbWeave>> = {};
-      const updated = teachingPoints.map(pt => {
-        const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
-        if (idx < 0) return pt;
-        const res = lookups[idx]?.res;
-        if (!res?.param) return pt;
-        const weave = dbWeave(pt, res.param, isRightHorizontal(partGapMap[idx]));
-        weaveById[pt.id] = weave;
-        return {
-          ...pt,
-          weldCurrent: Number(res.param.current_a),
-          weldVoltage: Number(res.param.voltage_v),
-          moveSpeed: Number(res.param.speed_cpm),
-          ...(weave ? { weavingType: weave.weavingType } : {}),
-          ...(weave?.weaveParams ? { weaveParams: weave.weaveParams } : {}),
-        };
-      });
-      // state에도 반영 (UI/재실행 대비)
-      updated.forEach(pt => {
-        const idx = partGapMap.findIndex(p => p.points.includes(pt.id));
-        const param = idx < 0 ? null : lookups[idx]?.res?.param;
-        if (!param) return;
-        updatePointWeldParams(pt.id, Number(pt.weldVoltage), Number(pt.weldCurrent));
-        updatePointSpeed(pt.id, Number(pt.moveSpeed));
-        const weave = weaveById[pt.id];
-        if (weave) {
-          updatePointWeavingType(pt.id, weave.weavingType);
-          if (weave.weaveParams) updatePointWeaveParams(pt.id, weave.weaveParams);
-        }
-      });
-
-      // [v1.1.392] 파트별 gap 과 조회된 조건을 로그로 남긴다(사용자 요청 2026-12-24).
-      // 12-23 블록에서 수직 왼 14 / 오 16cpm 차이의 출처(P2·P8 gap)를 로그로 확인할 수 없었다.
-      const lookupLog = lookups.map(({ pg, res, gap, err }: any) => {
-        const p = res?.param;
-        const part = pg.points.map((id: string) => id.toUpperCase()).join('-');
-        const gapBox = pg.gapPoints.map((id: string) => id.toUpperCase()).join('/');
-        if (!p) {
-          return {
-            part, gapBox, gap, thickness, ok: false,
-            text: `${part} (gap ${gapBox} ${gap}mm): 조회 실패 - ${err?.message ?? res?.warning ?? '조건 없음'}`,
-          };
-        }
-        const kind = res.matched
-          ? `정확 행 id ${p.id}`
-          : res.fallback_level === 1
-            ? `보간(기준 id ${p.id})`
-            : res.fallback_level === 2
-              ? `두께 ${Number(p.thickness_mm)}mm 행 id ${p.id}`
-              : `폴백 ${res.fallback_level}`;
-        const weaveOn = p.weave_enabled === true || Number(p.weave_enabled) === 1;
-        const weave = weaveOn
-          ? `위빙 형태 ${p.weave_type} ${Number(p.weave_freq_hz)}Hz 폭 ${Number(p.weave_range_mm)} 체류 ${Number(p.weave_left_dwell_ms)}/${Number(p.weave_right_dwell_ms)}`
-          : '위빙 없음';
-        return {
-          part, gapBox, gap, thickness, ok: true, kind,
-          rowGap: Number(p.gap_mm), rowThickness: Number(p.thickness_mm),
-          current: Number(p.current_a), voltage: Number(p.voltage_v), speed: Number(p.speed_cpm),
-          weave, warning: res.warning ?? null,
-          text: `${part} (gap ${gapBox} ${gap}mm, 두께 ${thickness}): ${kind}, ${Number(p.current_a)}A ${Number(p.voltage_v)}V ${Number(p.speed_cpm)}cpm, ${weave}`,
-        };
-      });
-      log_pendant.info(
-        'pendant.paramLookup',
-        `용접 조건 조회${dryRun ? '(드라이런)' : ''}: ${lookupLog.map(l => l.text).join(' / ')}`,
-        { parts: lookupLog.map(({ text, ...rest }) => rest) },
-      );
-
-      const missing = lookups.filter(l => !l.res?.param);
-      if (missing.length) {
-        showAlert(`파라미터 조회 실패: ${missing.length}개 파트 (gap 없음/미매칭)`, { type: 'warning' });
-      }
+      const updated = await lookupGapParams('start');
 
       clearTrackingPath();
       startTracking(!dryRun);
@@ -771,6 +777,57 @@ const PendantInner: React.FC = () => {
       }
     } catch (e: any) {
       showAlert(`용접 시작 실패: ${e.response?.data?.detail || e.message}`, { type: 'error' });
+    }
+  };
+
+  // [v1.1.398] 펜던트 '용접 계속'도 gap 으로 조건을 조회한다(사용자 요청 2026-12-29).
+  // 예전에는 훅의 handleContinueWelding 이 화면에 들고 있던 포인트 값으로 이어서 해서, 화면을 새로 열고
+  // 바로 '계속'하면 작업에 저장된 예전 값으로, gap 박스를 바꾼 뒤엔 이전 조회 값으로 용접했다.
+  // 이어서 하는 방식(가까운 위치부터)·터치 보정 확인·드라이런·파트 제외·2패스는 훅의 계속과 같다.
+  const continueWithGapLookup = async () => {
+    if (isWelding || isRobotMoving || startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
+    try {
+      await runContinueWithGapLookup();
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
+  };
+  const runContinueWithGapLookup = async () => {
+    if (isWelding || isRobotMoving) return;
+    const currentTcp = teachingRobotState?.tcp;
+    if (!currentTcp || currentTcp.length < 3) {
+      showAlert('로봇 TCP 위치를 가져올 수 없습니다.', { type: 'error' });
+      return;
+    }
+    if (!dryRun) {
+      const missing = findPartsWithoutTouch(teachingPoints, partWeldEnabledMap);
+      if (missing.length > 0) {
+        showAlert(touchRequiredMessage(missing), { type: 'warning', title: '터치센싱 필요' });
+        return;
+      }
+    }
+    try {
+      const updated = await lookupGapParams('continue');
+      startTracking(!dryRun);
+      const currentJob = jobList.find(j => j.id === currentJobId);
+      try {
+        await startWelding(updated, teachingRobotState, dryRun, currentJobId ?? undefined, currentJob?.name, {
+          startFromClosest: true,
+          currentTcp,
+          manualMoveSpeed: MANUAL_SPEED_FOR_WELD,
+          isDryRun: dryRun,
+          partWeldEnabled: partWeldEnabledMap,
+          twoPassHorizontal: twoPass,
+          twoPassSettings,
+        });
+      } finally {
+        stopTracking();
+      }
+    } catch (e: any) {
+      showAlert(`용접 계속 실패: ${e.response?.data?.detail || e.message}`, { type: 'error' });
     }
   };
 
@@ -1252,7 +1309,7 @@ const PendantInner: React.FC = () => {
             borderRadius: 8, cursor: isWelding || isRobotMoving || starting ? 'not-allowed' : 'pointer',
           }}
         >{starting && !isWelding ? '준비 중...' : (dryRun ? '경로 확인 시작' : '용접 시작')}</button>
-        <button onClick={handleContinueWelding} disabled={isWelding || isRobotMoving || starting}
+        <button onClick={continueWithGapLookup} disabled={isWelding || isRobotMoving || starting}
           style={{
             padding: '20px 14px', fontSize: 18, fontWeight: 'bold',
             background: isWelding || isRobotMoving || starting ? '#334155' : '#2b7ae6', color: '#fff', border: 'none',

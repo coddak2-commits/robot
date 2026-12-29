@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Robot Welding Control"
-#define MyAppVersion "1.1.397"
+#define MyAppVersion "1.1.398"
 #define MyAppPublisher "Robot Welding"
 #define MyAppExeName "robot_core.exe"
 
