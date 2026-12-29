@@ -1,0 +1,7 @@
+v1.1.399: 수평 토치 각도 범위 검사 끔 (시험용)
+
+- weldingExecution.ts: HORIZONTAL_ANGLE_RANGE_CHECK = false. 20~85도 밖이면 시작 안 하던 것을 경고 로그만 남기고 진행
+- 다시 켜려면 true 로
+- 버전 1.1.399
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -550,6 +550,10 @@ function partWirePlan(point: TeachingPoint): { retractMm: number; feedMm: number
   if (VERTICAL_POINT_NUMBERS.includes(n)) return VERTICAL_WIRE_PLAN;
   return HORIZONTAL_WIRE_PLAN[id] ?? HORIZONTAL_WIRE_DEFAULT;
 }
+// [v1.1.399] 수평 토치 각도 범위 검사(바닥에서 20~85도 밖이면 시작 안 함, 1.1.334) 켜기/끄기.
+// 사용자 요청(2026-12-29): 한 번 시험하려고 끔. 끄면 범위 밖이어도 시작하고 경고 로그만 남긴다.
+// 시험 뒤 다시 켜려면 true 로.
+const HORIZONTAL_ANGLE_RANGE_CHECK = false;
 // [v1.1.391] 오른쪽 토치 자세를 왼쪽 좌우 대칭으로(항상, UcellSelect mirrorTorchFromLeft 주석 참고).
 // 바꾼 자세마다 관절 계산(IK, 티칭 관절 기준)을 해 보고, 한 포인트라도 안 되면 그 파트는 티칭 자세 그대로 둔다
 // (사용자 결정 2026-12-23). 된 파트는 관절도 IK 결과로 바꾼다(관절을 쓰는 전환 이동도 바뀐 자세로 가도록).
@@ -874,7 +878,13 @@ export async function executeWelding(
       { angles, toolOffset: secondPassToolOffset },
     );
     const bad = angles.filter(a => !(a.deg >= 20 && a.deg <= 85));
-    if (bad.length > 0) {
+    if (bad.length > 0 && !HORIZONTAL_ANGLE_RANGE_CHECK) {
+      log_weldingExecution.warn(
+        'welding.twoPassAngle',
+        `수평 토치 각도 20~85도 밖(범위 검사 꺼짐, 그대로 진행): ${bad.map(a => `${a.point} ${a.deg}도`).join(', ')}`,
+        { bad },
+      );
+    } else if (bad.length > 0) {
       showAlert(
         `수평 토치 각도 계산값이 이상해 시작하지 않습니다: ${bad.map(a => `${a.point} ${a.deg}도`).join(', ')}\n`
         + '툴 좌표(툴 번호·값)를 확인하세요.',
