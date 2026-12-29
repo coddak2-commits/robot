@@ -161,4 +161,3 @@ export function ToolbarControls({
     </div>
   );
 }
-export const ToolbarControls_ToolbarControls = ToolbarControls;

@@ -87,5 +87,4 @@ const SplineMoveSection: React.FC<SplineMoveSectionProps> = ({ settings, updateT
   </div>
 );
 
-export const SplineMoveSection_SplineMoveSection = SplineMoveSection;
 export { SplineMoveSection };

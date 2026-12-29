@@ -445,7 +445,6 @@ const Header: React.FC = () => {
     </>
   );
 };
-export const Header_Header = Header;
 // [v1.1.376] 자동 로그아웃(입력 없이 N분 지나면 로그인 화면으로) 삭제 (사용자 결정 2026-12-16).
 // 펜던트·메뉴 화면은 원래 이 틀 밖이라 적용 안 됐고, 작업 흐름에 쓰이지 않음. 기록: 프로젝트 문서 claude/removed-settings.md
 const Layout: React.FC = () => {

@@ -415,49 +415,6 @@ export const moveRobotToLocation = async (
     speed, acc, ovl, -1, 0
   );
 };
-export const moveRobot = async (
-  options: {
-    joints?: Partial<RobotJoints>;
-    tcf?: Partial<RobotTCF>;
-    speed?: string;
-    acc?: string;
-    ovl?: string;
-  } = {},
-) => {
-  const { speed = DEFAULT_MOVE_PARAMS.speed, acc = DEFAULT_MOVE_PARAMS.acc,
-          ovl = DEFAULT_MOVE_PARAMS.ovl, ...rest } = options;
-  return moveRobotToLocation({ ...rest, speed, acc, ovl });
-};
-export const getRobotPoints = async (): Promise<RobotPointsResponse> => {
-  try {
-    const jobs = await getTeachingJobs();
-    const points: Record<string, RobotPointData> = {};
-    if (jobs?.data?.jobs && jobs.data.jobs.length > 0) {
-      const latestJob = jobs.data.jobs[0];
-      const jobDetail = await getTeachingJob(latestJob.id);
-      if (jobDetail?.data?.points) {
-        jobDetail.data.points.forEach((point: any, index: number) => {
-          points[point.name || `P${index + 1}`] = {
-            name: point.name || `P${index + 1}`,
-            speed: '50', elbow_speed: '0', acc: '100', elbow_acc: '0',
-            toolnum: '0', workpiecenum: '0',
-            j1: String(point.joints?.[0] || 0), j2: String(point.joints?.[1] || 0),
-            j3: String(point.joints?.[2] || 0), j4: String(point.joints?.[3] || 0),
-            j5: String(point.joints?.[4] || 0), j6: String(point.joints?.[5] || 0),
-            E1: '0', E2: '0', E3: '0', E4: '0',
-            x: String(point.tcp?.x || 0), y: String(point.tcp?.y || 0),
-            z: String(point.tcp?.z || 0), rx: String(point.tcp?.rx || 0),
-            ry: String(point.tcp?.ry || 0), rz: String(point.tcp?.rz || 0),
-          };
-        });
-      }
-    }
-    return { status_code: 200, data: points };
-  } catch (error) {
-    console.error('로봇 포인트 조회 오류:', error);
-    return { status_code: 500, data: {} };
-  }
-};
 export const getSystemVersion = async (): Promise<VersionInfo> => {
   try {
     const response = await api.get('/system/version');
@@ -835,35 +792,6 @@ export interface RobotConnectionStatus {
   status: string;
   lastCheck: string;
   error?: string;
-}
-export interface RobotPointData {
-  name: string;
-  speed: string;
-  elbow_speed: string;
-  acc: string;
-  elbow_acc: string;
-  toolnum: string;
-  workpiecenum: string;
-  j1: string;
-  j2: string;
-  j3: string;
-  j4: string;
-  j5: string;
-  j6: string;
-  E1: string;
-  E2: string;
-  E3: string;
-  E4: string;
-  x: string;
-  y: string;
-  z: string;
-  rx: string;
-  ry: string;
-  rz: string;
-}
-export interface RobotPointsResponse {
-  status_code: number;
-  data: Record<string, RobotPointData>;
 }
 export interface RealtimeRobotStatus {
   connected: boolean;

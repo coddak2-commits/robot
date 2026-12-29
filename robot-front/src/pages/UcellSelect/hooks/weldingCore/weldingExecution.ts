@@ -1248,11 +1248,9 @@ export async function executeWelding(
     const approachOffset = sequenceSettings.touchApproachOffset;
     // p9/p10: 같은 위치(우측 수평 코너)에 티칭되어 있고, U셀 구조물과의 간섭으로
     // base +X 접근 시 충돌(code=185) 확인됨 (터치센싱에서 확인, 시작점으로 선택될 때도 동일 적용).
-    // [v1.1.228] p11 추가. 모서리 파트 도입으로 우측 수평 시작점이 p10 자리로
-    // 옮겨간다(p10 은 모서리 파트 시작점이 된다). 그 자리가 충돌 나는 자리이므로
-    // 새 시작점 p11 도 -Y 로 접근해야 한다. 빼면 우측 수평 시작에서 185 가 난다.
+    // [v1.1.397] 6파트(1.1.228) 때 넣은 p11 은 뺐다. 4파트에서 p11 은 파트 시작점이 아니다.
     // p9 는 모서리에서 20mm 위로 올라가 -Y 가 꼭 필요하진 않으나 그대로 둔다.
-    const NEAR_UCELL_CORNER = ['p9', 'p10', 'p11'];
+    const NEAR_UCELL_CORNER = ['p9', 'p10'];
     const getStartApproachOffsetPos = (pointId: string, offset: number): number[] =>
       NEAR_UCELL_CORNER.includes(pointId.toLowerCase()) ? [0, -offset, 0, 0, 0, 0] : [offset, 0, 0, 0, 0, 0];
     // [v1.1.248] 수평 시작점(P4/P10) 접근 자리를 '터치로 잡힌 구석' 기준으로 계산한다

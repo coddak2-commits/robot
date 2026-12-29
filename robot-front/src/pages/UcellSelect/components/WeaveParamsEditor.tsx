@@ -125,4 +125,3 @@ export function WeaveParamsEditor({ point, onUpdateWeaveParams }: WeaveParamsEdi
     </div>
   );
 }
-export const WeaveParamsEditor_WeaveParamsEditor = WeaveParamsEditor;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { useTeachingPoints, useRobotControl, useJobManagement, useWeldingOperations, usePathTracking, useSchematicCalculations, usePathVisualization, useCenterlineNavigation, useWeldingHandlers, useWireControl, useCellSelectionHandlers, useAutoSavePoints, useTouchOffsetRestore } from './hooks';
@@ -777,7 +777,6 @@ export function CellSelectionCore({
     </div>
   );
 }
-export const CellSelectionCore_CellSelectionCore = CellSelectionCore;
 // 실행할 파트 목록의 기본값. welding_part_order 테이블이 비어 있을 때만 쓰인다
 // (getWeldingParts 가 _dynamicParts ?? DEFAULT_WELDING_PARTS 를 돌려준다).
 // [v1.1.228] 실제 구성은 이제 DB 쪽 6파트다(migrations/012_corner_part_split.sql).
@@ -1804,70 +1803,3 @@ export const createInitialTeachingPoints = (): TeachingPoint[] => {
       }) as TeachingPoint,
   );
 };
-export const UNIFIED_COLOR = '#6B7280';
-interface SimpleViewProps {
-  width: number;
-  height: number;
-  thickness: number;
-  className: string;
-}
-export const UCellSimpleView: React.FC<SimpleViewProps> = ({ width, height, thickness, className }) => (
-  <div className={`flex items-center justify-center ${className}`}>
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="drop-shadow-lg">
-      <rect x="0" y="0" width={thickness} height={height} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-      <rect x={width - thickness} y="0" width={thickness} height={height} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-      <rect x="0" y={height - thickness} width={width} height={thickness} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-      <rect x="2" y="2" width={thickness - 4} height={height - thickness - 2} fill="rgba(255,255,255,0.1)" />
-      <rect x={width - thickness + 2} y="2" width={thickness - 4} height={height - thickness - 2} fill="rgba(255,255,255,0.1)" />
-      <rect x="2" y={height - thickness + 2} width={width - 4} height={thickness - 4} fill="rgba(255,255,255,0.1)" />
-    </svg>
-  </div>
-);
-interface Normal3ViewProps {
-  scaledWidth: number;
-  scaledHeight: number;
-  strokeWidth: number;
-  className: string;
-}
-export const UCellNormal3View: React.FC<Normal3ViewProps> = ({ scaledWidth, scaledHeight, strokeWidth, className }) => (
-  <div className={`flex items-center justify-center ${className}`}>
-    <svg
-      width={scaledWidth}
-      height={scaledHeight}
-      viewBox="0 0 460 420"
-      className="drop-shadow-lg"
-      style={{ '--unified-color': UNIFIED_COLOR, '--stroke-width': strokeWidth } as React.CSSProperties}
-    >
-      <line x1="104" y1="40" x2="104" y2="270" stroke="var(--unified-color)" strokeWidth="var(--stroke-width)" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-      <line x1="356" y1="40" x2="356" y2="270" stroke="var(--unified-color)" strokeWidth="var(--stroke-width)" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M104 270 Q 180 270 170 335" stroke="var(--unified-color)" strokeWidth="var(--stroke-width)" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M356 270 Q 280 270 290 335" stroke="var(--unified-color)" strokeWidth="var(--stroke-width)" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <line x1="170" y1="335" x2="290" y2="335" stroke="var(--unified-color)" strokeWidth="var(--stroke-width)" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  </div>
-);
-interface CollarPlateViewProps {
-  thickness: number;
-}
-export const CollarPlateSvg: React.FC<CollarPlateViewProps> = ({ thickness }) => (
-  <>
-    <line x1={thickness / 2} y1="0" x2={thickness / 2} y2="300" stroke={UNIFIED_COLOR} strokeWidth={thickness} strokeLinecap="round" />
-    <line x1={400 - thickness / 2} y1="0" x2={400 - thickness / 2} y2="300" stroke={UNIFIED_COLOR} strokeWidth={thickness} strokeLinecap="round" />
-    <line x1="0" y1={300 - thickness / 2} x2="400" y2={300 - thickness / 2} stroke={UNIFIED_COLOR} strokeWidth={thickness} strokeLinecap="round" />
-    <line x1={thickness + 220} y1="100" x2={thickness + 220} y2="300" stroke={UNIFIED_COLOR} strokeWidth={thickness} strokeLinecap="round" />
-    <line x1={thickness + 220} y1="100" x2={400 - thickness - 0} y2="100" stroke={UNIFIED_COLOR} strokeWidth={thickness} strokeLinecap="round" />
-  </>
-);
-interface DefaultUCellSvgProps {
-  thickness: number;
-}
-export const DefaultUCellSvg: React.FC<DefaultUCellSvgProps> = ({ thickness }) => (
-  <>
-    <rect x="0" y="0" width={thickness} height={300} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-    <rect x={400 - thickness} y="0" width={thickness} height={300} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-    <rect x="0" y={300 - thickness} width={400} height={thickness} fill={UNIFIED_COLOR} className="transition-colors duration-200" />
-    <rect x="2" y="2" width={thickness - 4} height={300 - thickness - 2} fill="rgba(255,255,255,0.1)" />
-    <rect x={400 - thickness + 2} y="2" width={thickness - 4} height={300 - thickness - 2} fill="rgba(255,255,255,0.1)" />
-    <rect x="2" y={300 - thickness + 2} width={400 - 4} height={thickness - 4} fill="rgba(255,255,255,0.1)" />
-  </>
-);

@@ -234,4 +234,3 @@ export const ArcTrackingSection: React.FC<ArcTrackingSectionProps> = ({ settings
     )}
   </div>
 );
-export const ArcTrackingSection_ArcTrackingSection = ArcTrackingSection;

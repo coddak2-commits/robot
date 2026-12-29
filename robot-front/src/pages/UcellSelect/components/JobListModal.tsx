@@ -108,4 +108,3 @@ export function JobListModal({
     </Modal>
   );
 }
-export const JobListModal_JobListModal = JobListModal;

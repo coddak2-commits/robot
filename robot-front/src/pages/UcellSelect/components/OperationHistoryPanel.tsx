@@ -409,4 +409,3 @@ export function OperationHistoryPanel({ onClose }: OperationHistoryPanelProps) {
     </div>
   );
 }
-export const OperationHistoryPanel_OperationHistoryPanel = OperationHistoryPanel;

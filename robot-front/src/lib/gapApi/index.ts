@@ -39,7 +39,6 @@ gapApi.interceptors.response.use(
 export type UserRole = 'admin' | 'operator' | 'viewer';
 export type Posture = 'vertical' | 'horizontal';
 export type DataSource = 'lab' | 'field' | 'wps';
-export type PromotionStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
 export type JobStatus = 'created' | 'ready' | 'running' | 'paused' | 'completed' | 'failed' | 'aborted';
 export type JobMode = 'real' | 'dry_run';
 
@@ -105,41 +104,7 @@ export interface ParamLookupResult {
   candidates: WeldingParam[] | null;
 }
 
-export interface PromotionRequest {
-  id: number;
-  trigger_type: string;
-  posture: Posture;
-  gap_mm: number;
-  material: string | null;
-  thickness_mm: number | null;
-  joint_type: string | null;
-  field_name: string;
-  current_value: number;
-  requested_value: number;
-  override_count: number;
-  override_stddev_pct: number | null;
-  operator_count: number | null;
-  reason: string | null;
-  status: PromotionStatus;
-  reviewed_by: number | null;
-  reviewer_note: string | null;
-  reviewed_at: string | null;
-  created_at: string;
-}
 
-export interface ParamOverrideCreate {
-  job_id: number;
-  point_code?: string;
-  posture: Posture;
-  gap_mm: number;
-  material?: string;
-  thickness_mm?: number;
-  joint_type?: string;
-  field_name: string;
-  original_value: number;
-  override_value: number;
-  reason?: string;
-}
 
 // ============================================================
 // API 함수
@@ -179,28 +144,6 @@ export const paramApi = {
     gapApi.post<WeldingParam>(`/api/params/${id}/restore`).then(r => r.data),
 };
 
-// 오버라이드
-export const overrideApi = {
-  create: (body: ParamOverrideCreate) =>
-    gapApi.post('/api/overrides/', body).then(r => r.data),
-
-  list: (params?: { job_id?: number; posture?: Posture; gap_mm?: number; limit?: number }) =>
-    gapApi.get('/api/overrides/', { params }).then(r => r.data),
-};
-
-// 승격 요청
-export const promotionApi = {
-  list: (params?: { status?: PromotionStatus }) =>
-    gapApi.get<PromotionRequest[]>('/api/promotions/', { params }).then(r => r.data),
-
-  get: (id: number) => gapApi.get<PromotionRequest>(`/api/promotions/${id}`).then(r => r.data),
-
-  review: (id: number, action: 'approve' | 'reject', note?: string) =>
-    gapApi.post<PromotionRequest>(`/api/promotions/${id}/review`, { action, note }).then(r => r.data),
-};
-
-
-
 // 사용자 (관리자용)
 export const userApi = {
   me: () => gapApi.get('/api/users/me').then(r => r.data),
@@ -209,11 +152,6 @@ export const userApi = {
     gapApi.post('/api/users/', body).then(r => r.data),
 };
 
-// 관리자 배치
-export const adminApi = {
-  runPromotionDetection: () =>
-    gapApi.post('/api/admin/run-promotion-detection').then(r => r.data),
-};
 
 // 편차 이벤트 (알람 소스)
 export interface DeviationEvent {

@@ -191,4 +191,3 @@ export const DiagnosticLogsSection: React.FC = () => {
     </div>
   );
 };
-export const DiagnosticLogsSection_DiagnosticLogsSection = DiagnosticLogsSection;

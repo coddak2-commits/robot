@@ -1,0 +1,7 @@
+﻿v1.1.397
+
+- 화면 코드 정리: 쓰지 않는 코드 삭제 (동작 변경 없음)
+  - 형상 템플릿 화면 부품(ShapeTemplateControl), 안 쓰는 U셀 그림 부품 4개
+  - 안 쓰는 API 함수(moveRobot, getRobotPoints, 오버라이드·승격 요청·관리자 배치 API)
+  - 안 쓰는 별칭 export 16개, DevDebugHelper 묶음
+  - 용접 실행의 구석 접근 목록에서 6파트 때 넣은 p11 삭제 (4파트에서 p11 은 파트 시작점이 아님)

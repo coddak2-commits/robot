@@ -29,4 +29,3 @@ export function SortablePointItem(props: SortablePointItemProps) {
     </div>
   );
 }
-export const SortablePointItem_SortablePointItem = SortablePointItem;

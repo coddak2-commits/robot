@@ -314,4 +314,3 @@ export const TouchSensingSection: React.FC<TouchSensingSectionProps> = ({ settin
   </div>
 );
 export { NumberInput };
-export const TouchSensingSection_TouchSensingSection = TouchSensingSection;

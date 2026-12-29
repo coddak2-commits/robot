@@ -106,4 +106,3 @@ export function JobListItem({
     </div>
   );
 }
-export const JobListItem_JobListItem = JobListItem;

@@ -1,0 +1,12 @@
+v1.1.397: 쓰지 않는 화면 코드 정리 (동작 변경 없음)
+
+- 파일 삭제: UcellSelect/components/ShapeTemplateControl.tsx, components/unifiedCanvas/index.ts
+- UcellSelect/index.tsx: UCellSimpleView·UCellNormal3View·CollarPlateSvg·DefaultUCellSvg·UNIFIED_COLOR, CellSelectionCore 별칭, React import
+- robotApi: moveRobot, getRobotPoints, RobotPointData, RobotPointsResponse
+- gapApi: overrideApi, promotionApi, adminApi, PromotionStatus, PromotionRequest, ParamOverrideCreate
+- utils: DevDebugHelper 묶음 / updater: UPDATER_REPO export 빼기
+- 안 쓰는 X_X 별칭 export 16개
+- weldingExecution: NEAR_UCELL_CORNER p11 삭제(6파트 흔적)
+- 버전 1.1.397
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

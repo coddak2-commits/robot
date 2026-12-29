@@ -329,4 +329,3 @@ export function PointItem({
     </div>
   );
 }
-export const PointItem_PointItem = PointItem;

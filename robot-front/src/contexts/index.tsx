@@ -51,7 +51,6 @@ export const useAlert = (): AlertContextType => {
   }
   return context;
 };
-export const AlertContext_AlertContext = AlertContext;
 const UpdaterContext = createContext<UseUpdaterReturn | null>(null);
 export function UpdaterProvider({ children }: { children: ReactNode }) {
   const updater = useUpdater();

@@ -82,4 +82,3 @@ function App() {
     </ThemeProvider>
   );
 }
-export const App_App = App;

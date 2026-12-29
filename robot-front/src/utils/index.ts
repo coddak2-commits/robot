@@ -390,14 +390,6 @@ export function destroyDevDebugHelper(): void {
   delete (window as any).disableDevDebug;
   console.log('[DevDebug] 디버그 헬퍼 제거됨');
 }
-export const DevDebugHelper = {
-  init: initDevDebugHelper,
-  destroy: destroyDevDebugHelper,
-  enable: () => setDebugEnabled(true),
-  disable: () => setDebugEnabled(false),
-  toggle: toggleDebugMode,
-  isEnabled: isDebugEnabled,
-};
 export function getReactSourceInfo(element: HTMLElement): Partial<ElementInfo> {
   const result: Partial<ElementInfo> = {
     filePath: null,

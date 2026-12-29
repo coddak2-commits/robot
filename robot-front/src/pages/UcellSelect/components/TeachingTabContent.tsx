@@ -370,4 +370,3 @@ export function TeachingTabContent({
     </div>
   );
 }
-export const TeachingTabContent_TeachingTabContent = TeachingTabContent;
