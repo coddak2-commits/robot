@@ -1,0 +1,7 @@
+v1.1.400: 도움말 2패스 안내를 1.1.396 화면에 맞게 수정
+
+- pages/main/HelpModal.tsx: 1번 7단계 체크 안내('제외'), 3번 '수평 2패스' -> '2패스'(그림 위 파트별 체크, 조건은 관리자, 2패스만은 수평·수직)
+- 수평 각도 범위 검사(HORIZONTAL_ANGLE_RANGE_CHECK=false)는 그대로
+- 버전 1.1.400
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
